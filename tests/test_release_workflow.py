@@ -156,7 +156,10 @@ def test_release_workflow_permissions_match_the_caller_set() -> None:
 
 def test_verify_runs_on_main_once_without_cancelling_main_runs() -> None:
     verify = _text(VERIFY)
-    assert _on_body(verify) == "  pull_request:\n  push:\n    branches: [main]\n"
+    assert (
+        _on_body(verify)
+        == "  pull_request:\n  merge_group:\n    types: [checks_requested]\n  push:\n    branches: [main]\n"
+    )
     assert "workflow_call:" not in verify
     assert "workflow_run:" not in verify
     assert "group: verify-${{ github.event.pull_request.number || github.run_id }}" in verify
