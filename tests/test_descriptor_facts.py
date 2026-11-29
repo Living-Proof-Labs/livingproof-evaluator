@@ -14,7 +14,7 @@ import json
 import pytest
 from validate_contract import consumer_accepts, validate_document
 
-from support import EXAMPLES, ROOT, SCHEMA_ROOT, load_json
+from support import EXAMPLES, ROOT, SCHEMA_ROOT, load_json, schema_errors
 
 EXAMPLE = EXAMPLES / "descriptor" / "integrity-with-facts" / "result.json"
 STATES = ("passed", "failed", "not_checked", "setting")
@@ -187,3 +187,18 @@ def test_the_guide_documents_facts_and_the_example() -> None:
         "at most 50",
     ):
         assert needle in text, needle
+
+
+def test_a_strict_validator_on_v1_11_2_refuses_facts() -> None:
+    """A consumer that validates strictly against the previous release refuses facts."""
+    older = load_json(ROOT / "tests" / "data" / "descriptor.schema.v1.11.2.json")
+    assert "facts" not in older["properties"]
+    assert older["additionalProperties"] is False
+    document = load_json(EXAMPLE)
+    errors = schema_errors(older, document["descriptor"])
+    assert any("facts" in item and "unexpected" in item for item in errors), errors
+    stripped = {key: value for key, value in document["descriptor"].items() if key != "facts"}
+    assert schema_errors(older, stripped) == []
+    guide = (ROOT / "docs" / "evaluator-descriptor.md").read_text()
+    assert "validates strictly against a release older" in guide
+    assert "refuses a result that has it" in guide
