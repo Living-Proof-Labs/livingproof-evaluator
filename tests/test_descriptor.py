@@ -111,6 +111,8 @@ def test_existing_1_0_results_stay_valid_without_a_descriptor() -> None:
         if "descriptor" in example.parts or example.name == "all-not-applicable":
             continue  # all-not-applicable is new at result format 1.2.0 (#38)
         result = load_json(example / "result.json")
+        if result["format"] != "livingproof-evaluator-result/1.0.0":
+            continue  # graded-with-details is new at result format 1.4.0 (#95)
         assert result["format"] == "livingproof-evaluator-result/1.0.0"
         assert "descriptor" not in result
         assert validate_document(result) == []

@@ -18,7 +18,7 @@ A request uses `livingproof-evaluator-request/1.0.0`. A result uses `livingproof
 
 `kind` selects the payload.
 
-**Scenario.** The payload is one trial. The evaluator grades that trial's steps against its recording and returns a robot result for each step: `PASS`, `FAIL`, `INCONCLUSIVE`, or `NOT_EVALUATED`. `NOT_EVALUATED` is the not-evaluated result. Its reason is `unknown_step`, `unbound_observable` or `missing_threshold` (a limit the run manifest does not give; no default stands in). The scenario payload has step verdicts and has no test-system status. Folding those verdicts into a grade stays deferred.
+**Scenario.** The payload is one trial. The evaluator grades that trial's steps against its recording and returns a robot result for each step: `PASS`, `FAIL`, `INCONCLUSIVE`, or `NOT_EVALUATED`. `NOT_EVALUATED` is the not-evaluated result. Its reason is `unknown_step`, `unbound_observable` or `missing_threshold` (a limit the run manifest does not give; no default stands in). The scenario payload has step verdicts and has no test-system status. A step may also carry optional `details` with `observed`, `threshold`, `margin`, and `unit`: the measured value, the limit it was graded against, how far the observed value is from that limit, and their unit. The field is generic, not Scenario-specific. A step may omit it. Folding those verdicts into a grade stays deferred.
 
 **Integrity.** The payload is one run's manifest, verification lock, and trial evidence, plus the checks that were reported. It reports test-system status for the run and for each planned trial, together with findings. `success` is test-system success. `percentage` is a share from 0 to 100. The run percentage is the minimum percentage among the applicable checks in that result. When every reported check is not applicable, the run is `INCONCLUSIVE` with no percentage (result format 1.2.0; see below). A result whose checks succeeded has test-system status `COMPLETED`. A result with a failed check has test-system status `ERROR` and conclusion `INCONCLUSIVE`.
 
@@ -165,7 +165,7 @@ Validating an integrity result is two steps, and both are part of the contract. 
 
 `tools/validate_contract.py` accepts a check's current version and each of its registry `previous_versions`.
 
-A consumer of major version 1 accepts any format `livingproof-evaluator-result/1.<minor>` or the matching request format. It ignores unknown fields and an unknown `kind`. Result `1.1.0` adds an optional `descriptor` on the result. The object, the SVG subset, and the way it sits beside `display_name` and `kind` are in [docs/evaluator-descriptor.md](evaluator-descriptor.md). A 1.0 reader drops that object. The descriptor may carry an optional `facts` array, one row per check, not-checked item or setting, with a `state`, a `label` and a `detail`; see [Facts](evaluator-descriptor.md#facts). Result `1.3.0` adds the `advisory` kind and payload; see [docs/advisory.md](advisory.md). A 1.0 reader skips that kind instead of failing the document. The strict schema still rejects an unknown kind, which is how a producer stays closed. The consumer rule is what keeps the minor bump compatible.
+A consumer of major version 1 accepts any format `livingproof-evaluator-result/1.<minor>` or the matching request format. It ignores unknown fields and an unknown `kind`. Result `1.1.0` adds an optional `descriptor` on the result. The object, the SVG subset, and the way it sits beside `display_name` and `kind` are in [docs/evaluator-descriptor.md](evaluator-descriptor.md). A 1.0 reader drops that object. The descriptor may carry an optional `facts` array, one row per check, not-checked item or setting, with a `state`, a `label` and a `detail`; see [Facts](evaluator-descriptor.md#facts). Result `1.3.0` adds the `advisory` kind and payload; see [docs/advisory.md](advisory.md). Result `livingproof-evaluator-result/1.4.0` adds an optional per-step `details` object with `observed`, `threshold`, `margin`, and `unit`. The field is generic: any evaluator kind that reports per-step results can use it. Documents that already validated as 1.0.0, 1.1.0, 1.2.0, or 1.3.0 still validate. A 1.0 reader that projects known fields ignores `details`. A 1.0 reader skips that kind instead of failing the document. The strict schema still rejects an unknown kind, which is how a producer stays closed. The consumer rule is what keeps the minor bump compatible.
 
 `execution` uses `agentic`. capability-verifier names the same assessor type `agent`. This contract does not accept `agent` in `execution`.
 
@@ -223,7 +223,7 @@ Every fixture under `examples/` except the publisher case is example data. The h
 
 Scenario fixtures, all example data:
 
-- `examples/scenario/graded/` has step verdicts `PASS`, `FAIL`, and `INCONCLUSIVE`.
+- `examples/scenario/graded/` has step verdicts `PASS`, `FAIL`, and `INCONCLUSIVE`. `examples/scenario/graded-with-details/` is the same trial at format `1.4.0`, with `details` on the graded steps and the inconclusive step omitting the field.
 - `examples/scenario/not-evaluated/` has a known bound step, an unknown step, and an unbound observable.
 
 Integrity fixtures, example data unless noted:
