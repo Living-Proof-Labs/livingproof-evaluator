@@ -16,7 +16,46 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "proposals/packaged-recording-viewer/contract.schema.json").read_text())
 VALIDATOR = Draft202012Validator(SCHEMA)
 ASSET = b"<!doctype html><title>Non-executed reference fixture</title>"
-RECORDING = b'{"format":"example-recording/1","trials":[{"run_id":"run-1","configuration":"stock","index":1,"observation_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}'
+# Synthetic values with the real G1 nesting: trial identity is not on the wrapper.
+RECORDING = json.dumps(
+    {
+        "format": "example-recording/1",
+        "trials": [
+            {
+                "trial": {
+                    "run_id": "run-1",
+                    "configuration": "stock",
+                    "index": 1,
+                    "observation_sha256": "a" * 64,
+                },
+                "simulator": {"status": "available", "sample_count": 1, "snapshots": []},
+                "robot": {"status": "empty"},
+            }
+        ],
+    }
+).encode()
+
+
+def example_format_validator(raw, expected_format):
+    """A format-owned reference adapter, not a complete Health format validator.
+
+    Both consumers must delegate to the same released format validator; neither
+    publisher independently guesses where trial identity lives.
+    """
+    document = json.loads(raw)
+    if document["format"] != expected_format:
+        raise ValueError("recording format mismatch")
+    identities = []
+    for record in document["trials"]:
+        if not isinstance(record.get("simulator"), dict) or not isinstance(
+            record.get("robot"), dict
+        ):
+            raise TypeError("missing recording sections")
+        trial = record["trial"]
+        if type(trial.get("index")) is not int or trial["index"] <= 0:
+            raise ValueError("invalid recorded trial")
+        identities.append(trial)
+    return identities
 
 
 def sha(data):
@@ -33,7 +72,7 @@ def contribution():
 
 
 def reference_binding(
-    declaration, package_files, provenance, selected, raw, expected_digest, trial
+    declaration, package_files, provenance, selected, raw, expected_digest, trial, format_validator
 ):
     """Selected/provenance are inputs from an external trusted loader, not assertions in data.
 
@@ -49,12 +88,10 @@ def reference_binding(
     asset = package_files[declaration["asset"]["path"]]
     if sha(asset) != declaration["asset"]["sha256"] or sha(raw) != expected_digest:
         raise ValueError("asset or recording digest mismatch")
-    document = json.loads(raw)
-    if document["format"] != declaration["recording_format"]:
-        raise ValueError("recording format mismatch")
     if type(trial["index"]) is not int or trial["index"] <= 0:
         raise ValueError("invalid selected trial")
-    matches = [t for t in document["trials"] if type(t.get("index")) is int and t == trial]
+    identities = format_validator(raw, declaration["recording_format"])
+    matches = [identity for identity in identities if identity == trial]
     if len(matches) != 1:
         raise ValueError("missing or ambiguous exact trial")
     return sha(asset), sha(raw)
@@ -74,18 +111,15 @@ def fixture():
         None,
         RECORDING,
         sha(RECORDING),
-        json.loads(RECORDING)["trials"][0],
+        json.loads(RECORDING)["trials"][0]["trial"],
+        example_format_validator,
     ]
 
 
-def test_two_publishers_bind_identical_bytes_without_executing_them():
+def test_contract_vector_binds_asset_and_nested_trial_recording():
     args = fixture()
     args[3] = dict(copy.deepcopy(args[2]), immutable=True)
-    assert (
-        reference_binding(*args)
-        == reference_binding(*copy.deepcopy(args))
-        == (sha(ASSET), sha(RECORDING))
-    )
+    assert reference_binding(*args) == (sha(ASSET), sha(RECORDING))
 
 
 @pytest.mark.parametrize(
@@ -108,7 +142,7 @@ def test_rejects_paths_outside_the_selected_package(path):
 
 
 @pytest.mark.parametrize(
-    "field", ["url", "repository", "version", "sandbox", "script", "permissions"]
+    "field", ["url", "repository", "version", "sandbox", "script", "permissions", "approval"]
 )
 def test_rejects_second_source_pin_or_execution_grant(field):
     candidate = contribution()
@@ -129,6 +163,8 @@ def test_rejects_second_source_pin_or_execution_grant(field):
         "duplicate",
         "wrong-run",
         "bool-index",
+        "flat-trial",
+        "recorded-bool-index",
     ],
 )
 def test_refuses_mismatched_input(case):
@@ -152,11 +188,15 @@ def test_refuses_mismatched_input(case):
         data = json.loads(RECORDING)
         if case == "format":
             data["format"] = "other/1"
+        elif case == "flat-trial":
+            data["trials"][0] = data["trials"][0]["trial"]
+        elif case == "recorded-bool-index":
+            data["trials"][0]["trial"]["index"] = True
         else:
             data["trials"] *= 2
         args[4] = json.dumps(data).encode()
         args[5] = sha(args[4])
-    with pytest.raises((ValueError, KeyError)):
+    with pytest.raises((ValueError, KeyError, TypeError)):
         reference_binding(*args)
 
 
