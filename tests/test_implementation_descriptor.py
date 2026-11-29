@@ -548,6 +548,8 @@ def test_the_scenario_descriptor_matches_the_two_package_commands() -> None:
         "{thresholds}",
         "--out",
         "{result_dir}",
+        {"if": "specs_root", "then": ["--specs-root", "{specs_root}"]},
+        {"if": "worlds_root", "then": ["--worlds-root", "{worlds_root}"]},
     ]
     assert document["media"] == {
         "module": "livingproof_evaluator_scenario.media",
@@ -555,8 +557,8 @@ def test_the_scenario_descriptor_matches_the_two_package_commands() -> None:
             "{evidence_manifest}",
             "{media_dir}",
             "{result_dir}",
-            "--world",
-            "{world}",
+            {"if": "specs_root", "then": ["--specs-root", "{specs_root}"]},
+            {"if": "worlds_root", "then": ["--worlds-root", "{worlds_root}"]},
             "--identity",
             "{identity}",
         ],
@@ -613,8 +615,9 @@ def _allow_token(document: dict, definition: str, token: str) -> dict:
 def test_world_and_identity_stay_on_the_media_run() -> None:
     for token in ("world", "identity"):
         document = load_json(SCENARIO)
+        index = len(document["arguments"])
         document["arguments"].append("{" + token + "}")
-        assert paths(document) == ["arguments/5"], token
+        assert paths(document) == [f"arguments/{index}"], token
         loosened = _allow_token(schema(), "argument_without_media_dir", token)
         assert schema_errors(loosened, document) == [], token
 
@@ -645,10 +648,9 @@ EXIT_1_FOLLOWUP = (
     "(https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/issues/60)."
 )
 EXIT_2 = (
-    "Exit 2 is an argparse usage error, including a missing `--thresholds` or `--world`. "
+    "Exit 2 is an argparse usage error, including a missing `--thresholds`. "
     "The example does not list exit 2, so it is a failure, not a refusal."
 )
-HALLWAY_ONLY = "This descriptor covers the walk-hallway trial only."
 
 
 def _drop_ref_clause(kind: str, ref: str):
@@ -821,13 +823,6 @@ def test_both_not_results_sentences_stay() -> None:
     assert not_results in schema()["properties"]["media"]["description"]
 
 
-def test_the_scenario_descriptor_is_walk_hallway_only() -> None:
-    scenario = GUIDE.read_text().split("## Scenario", 1)[1].split("\n## ", 1)[0]
-    assert HALLWAY_ONLY in scenario
-    assert "walk-corner" in scenario
-    assert "follow-up work" in scenario
-
-
 def test_scenario_exit_2_is_a_failure() -> None:
     document = load_json(SCENARIO)
     assert document["exit_codes"] == {"0": "result", "1": "refused"}
@@ -894,7 +889,15 @@ def _described_names(description: str) -> list[str]:
 
 
 def test_argument_descriptions_name_their_tokens() -> None:
-    for name in ("argument", "argument_without_media_dir", "media_argument"):
+    for name in (
+        "argument",
+        "argument_without_media_dir",
+        "media_argument",
+        "specs_argument",
+        "worlds_argument",
+        "media_specs_argument",
+        "media_worlds_argument",
+    ):
         definition = schema()["$defs"][name]
         assert _described_names(definition["description"]) == _placeholder_names(
             definition["pattern"]
@@ -921,8 +924,9 @@ def test_world_appears_only_in_media_arguments() -> None:
 
 def test_thresholds_stay_off_the_media_run() -> None:
     document = load_json(SCENARIO)
+    index = len(document["media"]["arguments"])
     document["media"]["arguments"].append("{thresholds}")
-    assert paths(document) == ["media/arguments/7"]
+    assert paths(document) == [f"media/arguments/{index}"]
     loosened = _allow_token(schema(), "media_argument", "thresholds")
     assert schema_errors(loosened, document) == []
 
@@ -946,10 +950,11 @@ def test_a_media_run_names_its_module() -> None:
     assert schema_errors(loosened, document) == []
 
 
-def test_media_arguments_are_flat_strings() -> None:
+def test_media_arguments_are_strings_or_catalog_conditionals() -> None:
     document = load_json(SCENARIO)
+    index = len(document["media"]["arguments"])
     document["media"]["arguments"].append({"if": "media_dir", "then": ["{media_dir}"]})
-    assert paths(document) == ["media/arguments/7"]
+    assert paths(document) == [f"media/arguments/{index}"]
     loosened = schema()
     loosened["properties"]["media"]["properties"]["arguments"]["items"] = {}
     assert schema_errors(loosened, document) == []
@@ -969,3 +974,254 @@ def test_two_robot_graders_are_each_valid_and_left_to_the_consumer() -> None:
     section = guide.split("## One grading evaluator", 1)[1]
     assert "The schema validates one descriptor and does not see the run's list" in section
     assert "examples/implementation/consumer/two-robot-graders.json" in section
+
+
+# --- livingproof-evaluator#84: optional {specs_root} and {worlds_root} --------------------------
+
+SPECS_ROW = (
+    "| `{specs_root}` | Path of a robot-capability-specs checkout, the directory that holds `specs/`. "
+    "Optional, so it appears only inside a conditional whose `if` is `specs_root`. "
+    "Only `kind: scenario` may use it, in the trial run or in `media.arguments`. "
+    "The scenario package reads `specs/scenarios/<id>/parameters.json` from it, "
+    "for the scenario the manifest's lock names. |"
+)
+WORLDS_ROW = (
+    "| `{worlds_root}` | Path of a livingproof-worlds checkout, the directory that holds `worlds/`. "
+    "Optional, so it appears only inside a conditional whose `if` is `worlds_root`. "
+    "Only `kind: scenario` may use it, in the trial run or in `media.arguments`. "
+    "The scenario package reads `worlds/<id>/<version>/world.json` from it "
+    "and checks that file's sha256 against the lock's. |"
+)
+CATALOG_NOTE = (
+    "A consumer that has the catalog checkouts supplies `{specs_root}` and `{worlds_root}`. "
+    "A consumer without them leaves them out, and the conditionals that name them drop."
+)
+WORLD_DOCUMENT = (
+    "A world document is the `{world}` file or, when `media.arguments` names `{worlds_root}`, "
+    "the world the manifest's lock names inside that worlds root."
+)
+# The scenario example as v1.12.0 released it: walk-hallway only, no catalog roots.
+HALLWAY_DESCRIPTOR = {
+    "format": "livingproof-evaluator-implementation/1",
+    "id": "livingproof-scenario",
+    "kind": "scenario",
+    "grading": "robot",
+    "package": {"name": "livingproof-evaluator-scenario"},
+    "runtime": {"python": "3.12"},
+    "entrypoint": {"module": "livingproof_evaluator_scenario"},
+    "arguments": [
+        "{evidence_manifest}",
+        "--thresholds",
+        "{thresholds}",
+        "--out",
+        "{result_dir}",
+    ],
+    "media": {
+        "module": "livingproof_evaluator_scenario.media",
+        "arguments": [
+            "{evidence_manifest}",
+            "{media_dir}",
+            "{result_dir}",
+            "--world",
+            "{world}",
+            "--identity",
+            "{identity}",
+        ],
+    },
+    "exit_codes": {"0": "result", "1": "refused"},
+    "result": "livingproof-evaluator-result/1.1.0",
+}
+SPECS_IF = {"if": "specs_root", "then": ["--specs-root", "{specs_root}"]}
+WORLDS_IF = {"if": "worlds_root", "then": ["--worlds-root", "{worlds_root}"]}
+
+
+def _is_root_conditional(item: object) -> bool:
+    return isinstance(item, dict) and item.get("if") in ("specs_root", "worlds_root")
+
+
+def test_a_descriptor_that_leaves_the_catalog_roots_out_validates_unchanged() -> None:
+    assert schema_errors(schema(), HALLWAY_DESCRIPTOR) == []
+    document = load_json(SCENARIO)
+    document["arguments"] = [i for i in document["arguments"] if not _is_root_conditional(i)]
+    document["media"]["arguments"] = [
+        i for i in document["media"]["arguments"] if not _is_root_conditional(i)
+    ]
+    assert len(document["arguments"]) == 5
+    assert schema_errors(schema(), document) == []
+    for name in ("run-integrity.json", "advisory.json", "battery-thermal.json"):
+        assert schema_errors(schema(), load_json(VALID.parent / name)) == [], name
+
+
+def test_the_catalog_roots_are_optional_conditionals_in_both_runs() -> None:
+    document = load_json(SCENARIO)
+    assert schema_errors(schema(), document) == []
+    assert SPECS_IF in document["arguments"] and WORLDS_IF in document["arguments"]
+    assert SPECS_IF in document["media"]["arguments"]
+    assert WORLDS_IF in document["media"]["arguments"]
+    for text in ("{specs_root}", "{worlds_root}"):
+        top_level = [i for i in document["arguments"] if isinstance(i, str) and text in i]
+        assert top_level == [], text
+    only_one = load_json(SCENARIO)
+    only_one["arguments"].remove(WORLDS_IF)
+    only_one["media"]["arguments"].remove(SPECS_IF)
+    assert schema_errors(schema(), only_one) == []
+    assert schema()["$defs"]["conditional"]["properties"]["if"]["enum"] == [
+        "evidence_manifest",
+        "media_dir",
+        "result",
+        "specs_root",
+        "worlds_root",
+    ]
+
+
+@pytest.mark.parametrize("token", ["specs_root", "worlds_root"])
+def test_a_catalog_root_is_never_a_top_level_argument(token: str) -> None:
+    document = load_json(SCENARIO)
+    index = len(document["arguments"])
+    document["arguments"].append("{" + token + "}")
+    assert paths(document) == [f"arguments/{index}"]
+    loosened = _allow_token(schema(), "argument_without_media_dir", token)
+    assert schema_errors(loosened, document) == []
+
+
+@pytest.mark.parametrize(
+    ("guard", "then", "loosen"),
+    [
+        ("worlds_root", ["{specs_root}"], ("worlds_argument", "specs_root")),
+        ("specs_root", ["{worlds_root}"], ("specs_argument", "worlds_root")),
+        ("specs_root", ["{specs_root}", "{worlds_root}"], ("specs_argument", "worlds_root")),
+        ("media_dir", ["{specs_root}"], ("argument", "specs_root")),
+        ("media_dir", ["{worlds_root}"], ("argument", "worlds_root")),
+        ("result", ["{specs_root}"], ("argument_without_media_dir", "specs_root")),
+        ("evidence_manifest", ["{worlds_root}"], ("argument_without_media_dir", "worlds_root")),
+    ],
+)
+def test_a_catalog_root_appears_only_in_the_conditional_that_names_it(
+    guard: str, then: list[str], loosen: tuple[str, str]
+) -> None:
+    document = load_json(SCENARIO)
+    index = len(document["arguments"])
+    document["arguments"].append({"if": guard, "then": then})
+    assert paths(document) == [f"arguments/{index}"]
+    assert schema_errors(_allow_token(schema(), *loosen), document) == []
+
+
+def test_a_catalog_conditional_with_no_then_or_a_nested_conditional_is_rejected() -> None:
+    for broken in (
+        {"if": "specs_root"},
+        {"if": "specs_root", "then": []},
+        {"if": "worlds_root", "then": [SPECS_IF]},
+    ):
+        document = load_json(SCENARIO)
+        index = len(document["arguments"])
+        document["arguments"].append(broken)
+        assert paths(document) == [f"arguments/{index}"], broken
+
+
+@pytest.mark.parametrize("name", ["run-integrity.json", "advisory.json"])
+@pytest.mark.parametrize("conditional", [SPECS_IF, WORLDS_IF])
+def test_integrity_and_advisory_reject_the_catalog_roots(name: str, conditional: dict) -> None:
+    kind = "integrity" if name == "run-integrity.json" else "advisory"
+    document = load_json(VALID.parent / name)
+    index = len(document["arguments"])
+    document["arguments"].append(conditional)
+    assert paths(document) == [f"arguments/{index}"]
+    loosened = _drop_ref_clause(kind, "#/$defs/no_catalog_roots")(schema())
+    assert schema_errors(loosened, document) == []
+    bare = load_json(VALID.parent / name)
+    bare["arguments"].append({"if": conditional["if"], "then": ["--kept"]})
+    assert paths(bare) == [f"arguments/{index}"]
+    assert schema_errors(loosened, bare) == []
+    flat = load_json(VALID.parent / name)
+    flat["arguments"].append("{" + conditional["if"] + "}")
+    assert paths(flat) == [f"arguments/{index}"]
+
+
+@pytest.mark.parametrize("token", ["specs_root", "worlds_root"])
+def test_a_catalog_root_is_never_a_flat_media_argument(token: str) -> None:
+    document = load_json(SCENARIO)
+    index = len(document["media"]["arguments"])
+    document["media"]["arguments"].append("{" + token + "}")
+    assert paths(document) == [f"media/arguments/{index}"]
+    assert schema_errors(_allow_token(schema(), "media_argument", token), document) == []
+
+
+@pytest.mark.parametrize(
+    ("guard", "then", "loosen"),
+    [
+        ("worlds_root", ["{specs_root}"], ("media_worlds_argument", "specs_root")),
+        ("specs_root", ["{worlds_root}"], ("media_specs_argument", "worlds_root")),
+        ("media_dir", ["{media_dir}"], None),
+        ("result", ["{result_dir}"], None),
+        ("evidence_manifest", ["{evidence_manifest}"], None),
+    ],
+)
+def test_a_media_conditional_names_only_a_catalog_root(
+    guard: str, then: list[str], loosen: tuple[str, str] | None
+) -> None:
+    document = load_json(SCENARIO)
+    index = len(document["media"]["arguments"])
+    document["media"]["arguments"].append({"if": guard, "then": then})
+    assert paths(document) == [f"media/arguments/{index}"]
+    if loosen is not None:
+        assert schema_errors(_allow_token(schema(), *loosen), document) == []
+    widened = schema()
+    media_if = widened["$defs"]["media_conditional"]["properties"]["if"]
+    media_if["enum"] = [*media_if["enum"], guard]
+    del widened["$defs"]["media_conditional"]["allOf"]
+    if loosen is None:
+        assert schema_errors(widened, document) == []
+
+
+def test_a_media_conditional_cannot_replace_the_required_media_placeholders() -> None:
+    document = load_json(SCENARIO)
+    document["media"]["arguments"] = [
+        "{evidence_manifest}",
+        "{media_dir}",
+        {"if": "specs_root", "then": ["{result_dir}", "{specs_root}"]},
+    ]
+    assert "media/arguments" in paths(document)
+    assert schema_errors(_drop_media_contains(schema(), "result_dir"), document) == []
+
+
+def test_the_guide_documents_the_catalog_roots() -> None:
+    guide = GUIDE.read_text()
+    assert SPECS_ROW in guide
+    assert WORLDS_ROW in guide
+    scenario = guide.split("## Scenario", 1)[1].split("\n## ", 1)[0]
+    assert CATALOG_NOTE in scenario
+    assert WORLD_DOCUMENT in scenario
+    assert MEDIA_RUN in scenario
+    assert "This descriptor covers the walk-hallway trial only." not in guide
+    assert "stay on capability-verifier's wrappers" not in guide
+    assert "are follow-up work" not in scenario
+    assert "walk-corner" in scenario
+    placeholders = guide.split("## Placeholders", 1)[1].split("\n## ", 1)[0]
+    assert (
+        "A top-level argument string may not contain `{media_dir}`, `{world}`, `{identity}`, "
+        "`{specs_root}`, or `{worlds_root}`."
+    ) in placeholders
+    assert "livingproof-evaluator-scenario/issues/75" in scenario
+
+
+def test_the_schema_descriptions_name_the_catalog_roots() -> None:
+    arguments = schema()["properties"]["arguments"]["description"]
+    media = schema()["properties"]["media"]["description"]
+    conditional = schema()["$defs"]["conditional"]["description"]
+    for text in (arguments, media, conditional):
+        assert "{specs_root}" in text and "{worlds_root}" in text
+    assert WORLD_DOCUMENT in media
+    assert MEDIA_RUN in media
+
+
+def test_the_scenario_example_command_lines_are_in_the_guide() -> None:
+    guide = GUIDE.read_text()
+    assert (
+        "python -m livingproof_evaluator_scenario {evidence_manifest} --thresholds {thresholds} "
+        "--out {result_dir} [--specs-root {specs_root}] [--worlds-root {worlds_root}]"
+    ) in guide
+    assert (
+        "python -m livingproof_evaluator_scenario.media {evidence_manifest} {media_dir} "
+        "{result_dir} [--specs-root {specs_root}] [--worlds-root {worlds_root}] "
+        "--identity {identity}"
+    ) in guide
