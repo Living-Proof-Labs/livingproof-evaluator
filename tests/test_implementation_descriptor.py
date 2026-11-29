@@ -1087,8 +1087,8 @@ def test_a_catalog_root_is_never_a_top_level_argument(token: str) -> None:
 @pytest.mark.parametrize(
     ("guard", "then", "loosen"),
     [
-        ("worlds_root", ["{specs_root}"], ("specs_argument", "worlds_root")),
-        ("specs_root", ["{worlds_root}"], ("worlds_argument", "specs_root")),
+        ("worlds_root", ["{specs_root}"], ("worlds_argument", "specs_root")),
+        ("specs_root", ["{worlds_root}"], ("specs_argument", "worlds_root")),
         ("specs_root", ["{specs_root}", "{worlds_root}"], ("specs_argument", "worlds_root")),
         ("media_dir", ["{specs_root}"], ("argument", "specs_root")),
         ("media_dir", ["{worlds_root}"], ("argument", "worlds_root")),
@@ -1149,8 +1149,8 @@ def test_a_catalog_root_is_never_a_flat_media_argument(token: str) -> None:
 @pytest.mark.parametrize(
     ("guard", "then", "loosen"),
     [
-        ("worlds_root", ["{specs_root}"], ("media_specs_argument", "worlds_root")),
-        ("specs_root", ["{worlds_root}"], ("media_worlds_argument", "specs_root")),
+        ("worlds_root", ["{specs_root}"], ("media_worlds_argument", "specs_root")),
+        ("specs_root", ["{worlds_root}"], ("media_specs_argument", "worlds_root")),
         ("media_dir", ["{media_dir}"], None),
         ("result", ["{result_dir}"], None),
         ("evidence_manifest", ["{evidence_manifest}"], None),
@@ -1168,7 +1168,7 @@ def test_a_media_conditional_names_only_a_catalog_root(
     widened = schema()
     media_if = widened["$defs"]["media_conditional"]["properties"]["if"]
     media_if["enum"] = [*media_if["enum"], guard]
-    widened["$defs"]["media_conditional"]["allOf"] = []
+    del widened["$defs"]["media_conditional"]["allOf"]
     if loosen is None:
         assert schema_errors(widened, document) == []
 
