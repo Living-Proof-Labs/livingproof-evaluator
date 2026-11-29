@@ -18,6 +18,7 @@ from support import EXAMPLES, ROOT, SCHEMA_ROOT, load_json
 
 EXAMPLE = EXAMPLES / "descriptor" / "integrity-with-facts" / "result.json"
 STATES = ("passed", "failed", "not_checked", "setting")
+ORDER = ("failed", "passed", "not_checked", "setting")
 ROW = {
     "passed": {"state": "passed", "label": "Pins match the lock", "detail": "Nothing wrong."},
     "failed": {"state": "failed", "label": "Trial evidence", "detail": "A trial is missing."},
@@ -82,7 +83,7 @@ def test_the_published_example_validates_and_matches_the_row_shape() -> None:
     assert validate_document(document) == []
     rows = document["descriptor"]["facts"]
     assert [row["state"] for row in rows] == sorted(
-        (row["state"] for row in rows), key=STATES.index
+        (row["state"] for row in rows), key=ORDER.index
     ), "failed, then passed, then not_checked, then setting"
     assert {row["state"] for row in rows} == set(STATES)
     for row in rows:

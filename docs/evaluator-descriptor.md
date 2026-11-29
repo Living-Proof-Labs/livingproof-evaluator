@@ -49,6 +49,7 @@ All text is plain text. A consumer must escape every text field for display and 
 | `details_copy` | optional | 1000 | Further plain text for the details panel. |
 | `grade` | optional | 0–100 | An integer percentage for a ring. See Grade below. |
 | `findings` | when the summary should show a problem | 50 entries | One callout row each. Empty or omitted means satisfied. |
+| `facts` | optional | 50 rows | A checklist and settings, one row each. See Facts. |
 
 `grade` is an integer from 0 to 100 inclusive. A fraction, a string, and a boolean are rejected. Strict validation also rejects a float whose fractional part is zero, such as `100.0`. The accepted token is an integer such as `100` or `0`. The report may show the grade as a percentage ring when the evaluator is reporting a problem and the grade is not a complete success (100). The report does not assume which evaluators supply a grade.
 
@@ -176,6 +177,37 @@ The merged 1.0 result already has `evaluator.kind`, `evaluator.execution`, `eval
 
 No conflict required a break of the merged 1.0 contract. Existing 1.0 results do not gain a required field, and a 1.0 icon is not rechecked against the subset. A 1.1 or later result that omits `descriptor.icon` is rechecked, because that is the mark a consumer renders.
 
+## Facts
+
+`facts` is an optional array of rows on the descriptor. It carries a checklist and the settings an evaluator used, so a report can show them as rows beside the findings. Run Integrity is the first evaluator to use it. Nothing in the field is specific to Run Integrity, and a consumer does not need to know which evaluator sent it.
+
+The field is optional and adds nothing to what an existing result must carry. A result without `facts`, or with an empty array, is valid and means no rows. `facts` follows `descriptor`: it is allowed wherever a descriptor is, from format `livingproof-evaluator-result/1.1.0`, and a 1.0 result still rejects the whole descriptor. A request does not carry one. This addition does not raise the result format. A consumer that validates strictly against a release older than the one that adds `facts` refuses a result that has it, because the descriptor does not allow other fields. A consumer that projects the fields it knows, and drops the rest, ignores it.
+
+Each row is an object with these fields and no others:
+
+| Field | Required | Maximum | Meaning |
+| --- | --- | --- | --- |
+| `state` | required | | One of `passed`, `failed`, `not_checked`, `setting`. Any other value is rejected. |
+| `label` | required | 80 | A short plain title. It leads the row. |
+| `detail` | required | 280 | One line of plain text. For a `not_checked` row it is the reason the item was not checked. For a `setting` row it is the value. For a `passed` or `failed` row it is the one-line outcome. |
+| `default` | optional | | A boolean, allowed only on a `setting` row. `true` means the setting used its default, which a consumer may show as a marker such as a pill. `detail` holds only the value, so it never ends in "(Default)". |
+
+`label` and `detail` are plain text under the same rule as every other descriptor text field: not empty, no `<` or `>`, no control characters, not only invisible format characters. A consumer escapes both and does not interpret markup. A row has no colour, icon or style field. How a state looks is the consumer's decision.
+
+A result holds at most 50 rows. Order is kept as sent, and a consumer may move `failed` rows first. An evaluator that wants a fixed order sends `failed`, then `passed`, then `not_checked`, then `setting`. A failing check still sends its problems as `findings`, which carry the trial, so a `failed` row does not have to repeat the whole finding.
+
+Nothing that was `not_checked` is a pass. A `not_checked` row says what was left out and why, and a `passed` row says the check ran and found nothing wrong. A pronoun in the reason agrees with its subject: "so they could not be compared" for spec files, "so it could not be compared" for a verifier.
+
+```json
+[
+  {"state": "failed", "label": "Runner, world and settings match the lock", "detail": "The world pin hash differs between the run manifest and the verification lock."},
+  {"state": "passed", "label": "Trial evidence is complete", "detail": "Every trial has its evidence."},
+  {"state": "not_checked", "label": "Verifier", "detail": "The run did not record its verifier, so it could not be compared with the lock."},
+  {"state": "setting", "label": "Channels every recording needs", "detail": "/base_pose, /joint_states", "default": true},
+  {"state": "setting", "label": "Longest gap allowed", "detail": "0.05 s"}
+]
+```
+
 ## What the report does with a descriptor
 
 For each result present on the run:
@@ -212,6 +244,7 @@ Every fixture under `examples/descriptor/` is example data. The hashes, run ids,
 - `examples/descriptor/scenario-without-icon/` copies the same graded payload. The descriptor has the finding and omits `icon` and `grade`. The envelope icon stays the 1.0 placeholder.
 - `examples/descriptor/integrity-with-icon/` copies `examples/integrity/pins-partial/`. The descriptor uses the Run Integrity mark and two findings. It omits `grade`, so the fixture does not copy `integrity.run.percentage`.
 - `examples/descriptor/integrity-without-icon/` copies `examples/integrity/clean/`. The descriptor omits `icon` and `findings`, and it includes `success_copy`. That is the satisfied case.
+- `examples/descriptor/integrity-with-facts/` copies `examples/integrity/pins-partial/` and adds a passing `completeness` check. The descriptor has the two findings and seven `facts` rows, one of each state, in the order failed, passed, not_checked, setting. One setting row carries `default: true`.
 
 The marks are the example art, rewritten into the subset. `icon_accessible_name` is `Scenario` or `Run Integrity`.
 
