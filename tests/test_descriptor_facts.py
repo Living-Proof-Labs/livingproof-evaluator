@@ -20,7 +20,11 @@ EXAMPLE = EXAMPLES / "descriptor" / "integrity-with-facts" / "result.json"
 STATES = ("passed", "failed", "not_checked", "setting")
 ORDER = ("failed", "passed", "not_checked", "setting")
 ROW = {
-    "passed": {"state": "passed", "label": "Pins match the lock", "detail": "Nothing wrong."},
+    "passed": {
+        "state": "passed",
+        "label": "Runner, world and settings match the lock",
+        "detail": "Nothing wrong.",
+    },
     "failed": {"state": "failed", "label": "Trial evidence", "detail": "A trial is missing."},
     "not_checked": {
         "state": "not_checked",

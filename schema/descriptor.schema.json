@@ -71,7 +71,7 @@
     "facts": {
       "type": "array",
       "maxItems": 50,
-      "description": "Optional Run Integrity rows: a short checklist and the settings the evaluator used, beside findings. Each row is a state, a label and a detail, all plain text that consumers escape. At most 50 rows. Order is kept as sent. An evaluator that wants failed rows first sends them first: failed, passed, not_checked, then setting. A consumer may move failed rows first. A failing check still sends its problems as findings, so a failed row does not have to repeat them. Omitted or empty means no rows.",
+      "description": "Optional rows of checks and settings an evaluator reports about a run, beside findings. Each row is a state, a label and a detail, all plain text that consumers escape. At most 50 rows. Order is kept as sent. An evaluator that wants failed rows first sends them first: failed, passed, not_checked, then setting. A consumer may move failed rows first. A failing check still sends its problems as findings, so a failed row does not have to repeat them. Omitted or empty means no rows.",
       "items": {"$ref": "#/$defs/fact"}
     },
     "findings": {
