@@ -1197,8 +1197,10 @@ def test_the_guide_documents_the_catalog_roots() -> None:
     assert "are follow-up work" not in scenario
     assert "walk-corner" in scenario
     placeholders = guide.split("## Placeholders", 1)[1].split("\n## ", 1)[0]
-    assert "A top-level argument string may not contain `{media_dir}`, `{world}`" in placeholders
-    assert "`{specs_root}`, `{worlds_root}`" in placeholders
+    assert (
+        "A top-level argument string may not contain `{media_dir}`, `{world}`, `{identity}`, "
+        "`{specs_root}`, or `{worlds_root}`."
+    ) in placeholders
     assert "livingproof-evaluator-scenario/issues/75" in scenario
 
 
