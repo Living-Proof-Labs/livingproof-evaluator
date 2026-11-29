@@ -57,6 +57,7 @@ def test_descriptor_examples_are_strictly_valid() -> None:
         "scenario-without-icon": ("scenario", False),
         "integrity-with-icon": ("integrity", True),
         "integrity-without-icon": ("integrity", False),
+        "integrity-with-facts": ("integrity", False),
     }
     seen = sorted(path.name for path in DESCRIPTOR_EXAMPLES.iterdir() if path.is_dir())
     assert seen == sorted(specs)
@@ -100,6 +101,7 @@ def test_descriptor_fixtures_are_labelled_example_data() -> None:
         "scenario-without-icon",
         "integrity-with-icon",
         "integrity-without-icon",
+        "integrity-with-facts",
     ):
         assert name in text
 
