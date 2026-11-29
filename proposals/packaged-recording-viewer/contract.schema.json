@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proposed packaged recording viewer contribution (not an active contract)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "asset", "recording_format", "binding"],
+  "properties": {
+    "kind": {"const": "packaged-recording-viewer/1"},
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "media_type"],
+      "properties": {
+        "path": {"type": "string", "pattern": "^[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\\.html$", "not": {"pattern": "[\\r\\n]"}},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "not": {"pattern": "[\\r\\n]"}},
+        "media_type": {"const": "text/html"}
+      }
+    },
+    "recording_format": {"type": "string", "pattern": "^[a-z][a-z0-9-]*/[1-9][0-9]*$", "not": {"pattern": "[\\r\\n]"}},
+    "binding": {"const": "details-file-and-trial/1"}
+  }
+}
