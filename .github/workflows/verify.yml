@@ -98,7 +98,7 @@ jobs:
     if: github.event_name == 'push' || github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@aad2716a6046502b815346ab468dcd75285a864e # v9.10.9
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@999b38751df5f4012b02e695c76b6e546132bef1 # v9.10.11
   demo-run:
     name: Demo run with mock evaluators
     # Demo data from mock evaluators (#98): one Unitree G1 stock MuJoCo hallway trial,
@@ -110,7 +110,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@4931bc80c8b69d4ae427a4e967458de2a0c14279 # v4.1.4
+    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@90edcceeb1654501a7f8f19e120f765300ae54fc # v4.2.0
     with:
       definitions: demo/verifications/*.toml
       repository: Living-Proof-Labs/livingproof-unitree-g1
