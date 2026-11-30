@@ -255,6 +255,6 @@ jobs:
       version: ${{ needs.release.outputs.version }}
       commit: ${{ needs.release.outputs.commit }}
       run: ${{ github.run_id }}
-      attempt: ${{ github.run_attempt }}
+      attempt: ${{ needs.manual-release.outputs.attempt }}
       artifact_id: ${{ needs.manual-release.outputs.artifact-id }}
       digest: ${{ needs.manual-release.outputs.digest }}
