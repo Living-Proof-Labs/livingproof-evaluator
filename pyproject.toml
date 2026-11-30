@@ -10,6 +10,8 @@ dependencies = []
 [dependency-groups]
 dev = [
   "defusedxml>=0.7.1",
+  # Builds the wheel in tests/test_schema_in_wheel.py; same pin as build-system.
+  "hatchling==1.33.0",
   "jsonschema>=4.23.0",
   "pytest>=8.3.4",
   "ruff>=0.8.4",
@@ -19,10 +21,14 @@ dev = [
 requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
-# The loader installs this repository at a mock descriptor's commit; the wheel holds
-# only the mock evaluators (#98). The contract tooling stays uninstalled.
+# The loader installs this repository at a mock descriptor's commit (#98). The wheel
+# holds the mock evaluators and the contract schemas (#127); the rest of the contract
+# tooling stays uninstalled. schema/ is the single source, copied in at build time.
 [tool.hatch.build.targets.wheel]
-packages = ["src/livingproof_evaluator_mock"]
+packages = ["src/livingproof_evaluator_mock", "src/livingproof_evaluator_schema"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"schema" = "livingproof_evaluator_schema/schema"
 
 [tool.uv]
 package = false
