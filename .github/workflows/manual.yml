@@ -19,6 +19,8 @@ on:
         value: ${{ jobs.build.outputs.artifact-id }}
       digest:
         value: ${{ jobs.build.outputs.digest }}
+      attempt:
+        value: ${{ jobs.build.outputs.attempt }}
 permissions:
   contents: read
 jobs:
@@ -29,6 +31,7 @@ jobs:
     outputs:
       artifact-id: ${{ steps.sealed.outputs.artifact-id }}
       digest: ${{ steps.seal.outputs.digest }}
+      attempt: ${{ steps.seal.outputs.attempt }}
     env:
       MANUAL_VERSION: ${{ inputs.version }}
       PLAN_COMMIT: ${{ inputs.commit }}
@@ -140,6 +143,7 @@ jobs:
           tar --dereference --hard-dereference -cf "$RUNNER_TEMP/artifact.tar" .
           digest=$(sha256sum "$RUNNER_TEMP/artifact.tar")
           echo "digest=${digest%% *}" >> "$GITHUB_OUTPUT"
+          echo "attempt=$PLAN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Retain the sealed manual for this run
         id: sealed
         if: inputs.version != ''
