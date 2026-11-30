@@ -43,7 +43,7 @@ def needs(name: str) -> list[str]:
 
 
 def test_release_waits_only_on_verification_not_on_the_demo_run_or_manual():
-    assert needs("release") == ["verify", "version"]
+    assert needs("release") == ["verify"]
     assert "needs.manual" not in job(VERIFY, "release")
 
 
@@ -104,7 +104,7 @@ def test_pull_requests_keep_building_previews_from_the_candidate():
 def test_the_gate_lets_a_main_push_skip_the_pull_request_previews():
     gate = job(VERIFY, "verification-gate")
     allowed = json.loads(re.search(r"ALLOWED_SKIPS: '([^']*)'", gate)[1])
-    assert allowed["push"] == ["demo-run", "manual"]
+    assert allowed["push"] == ["version", "demo-run", "manual"]
     for name in POST_RELEASE:
         assert name not in gate
 

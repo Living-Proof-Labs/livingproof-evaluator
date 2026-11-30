@@ -78,7 +78,7 @@ def test_release_workflow_triggers_only_after_verify() -> None:
     verify = _text(VERIFY)
     assert "name: Verify\n" in verify
     caller = _job(verify, "release")
-    assert "needs: [verify, version]" in caller
+    assert "needs: [verify]" in caller
     assert "uses: ./.github/workflows/release.yml" in caller
     assert "needs: current-main" in _job(text, "release")
     assert "steps:" not in _job(text, "release")
@@ -194,14 +194,16 @@ def test_caller_does_not_override_first_release_version() -> None:
     """The shared engine's first release is 1.0.0 when main has no tag.
 
     semantic-release 25.0.9 (the version pinned by the shared action) sets
-    that version from FIRST_RELEASE in get-next-version.js. The caller binds
-    the shared planner's expected result without overriding release policy.
+    that version from FIRST_RELEASE in get-next-version.js. The caller passes
+    no forecast and does not override release policy (#109, releases.md).
     """
 
     release = _job(_text(RELEASE), "release")
-    assert "expected-version: ${{ inputs.version }}" in release
-    assert "expected-commit: ${{ inputs.commit }}" in release
-    assert "version: ${{ needs.version.outputs.version }}" in _job(_text(VERIFY), "release")
+    assert "expected-version" not in _text(RELEASE)
+    assert "expected-commit" not in _text(RELEASE)
+    assert "with:" not in _job(_text(VERIFY), "release")
+    assert "needs.version" not in _job(_text(VERIFY), "release")
+    assert "with:" not in release
     assert "tagFormat" not in _text(RELEASE)
     for name in RELEASE_CONFIG_NAMES:
         assert not (ROOT / name).exists()
