@@ -197,8 +197,8 @@ jobs:
       commit: ${{ needs.version.outputs.commit }}
   demo-run-release:
     name: Demo run with mock evaluators on the release
-    # Release-first (#109): the released commit, after `release` has tagged it.
-    # The run records that commit until verification-reports-action#127 takes the tag.
+    # Release-first (#109): after `release` has tagged the commit, the mocks are declared
+    # at that release tag. `ref` stays the G1 robot's commit, as in the pull request run.
     needs: release
     if: >-
       github.event_name == 'push' &&
@@ -219,8 +219,8 @@ jobs:
       ref: d554c8243a12849dc7fe8acc1921bb3d4e5239a7
       artifact-name: demo-verification-report
       evaluators: |
-        - Living-Proof-Labs/livingproof-evaluator@${{ needs.release.outputs.commit }}/mock/mock-evaluator-a.json
-        - Living-Proof-Labs/livingproof-evaluator@${{ needs.release.outputs.commit }}/mock/mock-evaluator-b.json
+        - Living-Proof-Labs/livingproof-evaluator@${{ needs.release.outputs.git-tag }}/mock/mock-evaluator-a.json
+        - Living-Proof-Labs/livingproof-evaluator@${{ needs.release.outputs.git-tag }}/mock/mock-evaluator-b.json
   manual-release:
     # Release-first (#109): the manual for the release's version and commit, with its demo run.
     needs: [version, release, demo-run-release]
