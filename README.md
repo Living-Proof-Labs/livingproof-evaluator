@@ -18,7 +18,7 @@ It does not implement a particular evaluator, hold Gherkin step definitions, or 
 
 ## Status
 
-The shared envelope, the optional 1.1 descriptor, and the run-integrity contract are published here as schemas, examples, and tests. The fixtures are example data, except the publisher check, which records one real GitHub run. The hallway observable vocabulary is published as a schema, a fixture and a guide. The observation-binding format is published as a schema, three worked examples and a guide ([docs/observation-binding.md](docs/observation-binding.md)). There is no evaluator implementation in this repository. The agreed design is in the [Living Proof Evaluator Skill — Feature Proposal](https://app.notion.com/p/414e1aa44c2981e0b8b2fcb28f47ea40).
+The shared envelope, the optional 1.1 descriptor, and the run-integrity contract are published here as schemas, examples, and tests. The fixtures are example data, except the publisher check, which records one real GitHub run. The hallway observable vocabulary is published as a schema, a fixture and a guide. The observation-binding format is published as a schema, three worked examples and a guide ([docs/observation-binding.md](docs/observation-binding.md)). There is no real evaluator implementation in this repository; [`mock/`](mock/) holds two plainly fake mock evaluators for the [demo reports](docs/demo-reports.md). The agreed design is in the [Living Proof Evaluator Skill — Feature Proposal](https://app.notion.com/p/414e1aa44c2981e0b8b2fcb28f47ea40).
 
 ## License
 

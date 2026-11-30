@@ -139,7 +139,7 @@ def test_demo_run_uses_the_released_action_with_only_the_mocks():
     assert re.search(rf"uses: {ACTION}/\.github/workflows/report\.yml@[0-9a-f]{{40}} # ", demo)
     assert len(_action_pins()) == 1, "report.yml and site must use one Action commit"
     commit = "${{ github.event.pull_request.head.sha || github.sha }}"
-    declared = re.findall(r"^\s+- (Living-Proof-Labs/\S+)$", demo, re.MULTILINE)
+    declared = re.findall(r"^\s+- (Living-Proof-Labs/.+)$", demo, re.MULTILINE)
     assert declared == [
         f"Living-Proof-Labs/livingproof-evaluator@{commit}/mock/mock-evaluator-{name}.json"
         for name in sorted(MOCKS)

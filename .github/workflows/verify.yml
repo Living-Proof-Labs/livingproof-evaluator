@@ -98,10 +98,32 @@ jobs:
     permissions:
       contents: read
     uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@4248e137f5dd560902b88c4d799b85347109ec90 # v9.10.6
+  demo-run:
+    name: Demo run with mock evaluators
+    # Demo data from mock evaluators (#98): one Unitree G1 stock MuJoCo hallway trial,
+    # declaring only this repository's two mock evaluators at the commit under test.
+    # The merge queue skips it, like the manual it feeds.
+    if: github.event_name != 'merge_group'
+    # capability-verifier's comment job declares pull-requests: write.
+    # With comment left false it never writes.
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@0f1da6f53ad973ecfe1f9251a572dc4803b3a386 # main 0f1da6f; switch to v4.1.3 once released
+    with:
+      definitions: demo/verifications/*.toml
+      repository: Living-Proof-Labs/livingproof-unitree-g1
+      # The peeled commit of livingproof-unitree-g1 v2.3.34, as the definition's lock records.
+      ref: d554c8243a12849dc7fe8acc1921bb3d4e5239a7
+      artifact-name: demo-verification-report
+      evaluators: |
+        - Living-Proof-Labs/livingproof-evaluator@${{ github.event.pull_request.head.sha || github.sha }}/mock/mock-evaluator-a.json
+        - Living-Proof-Labs/livingproof-evaluator@${{ github.event.pull_request.head.sha || github.sha }}/mock/mock-evaluator-b.json
   manual:
-    needs: version
+    needs: [version, demo-run]
     if: >-
       !cancelled() &&
+      needs.demo-run.result == 'success' &&
       (needs.version.result == 'success' ||
        (github.event_name == 'pull_request' && github.base_ref != 'main' &&
         needs.version.result == 'skipped'))
@@ -113,19 +135,20 @@ jobs:
       commit: ${{ needs.version.outputs.commit || github.event.pull_request.head.sha }}
       run: ${{ needs.version.outputs.run-id || github.run_id }}
       attempt: ${{ needs.version.outputs.run-attempt || github.run_attempt }}
+      demo-reports-artifact: demo-verification-report
   verification-gate:
     name: Repository verification gate
     # Always runs, so a failed or cancelled job still reports this required check.
     # Only the skips listed per event in ALLOWED_SKIPS pass; every other job must succeed.
     # Adding a verification job to this workflow requires adding it to `needs` here.
     if: always()
-    needs: [verify, version, manual]
+    needs: [verify, version, demo-run, manual]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
     env:
       NEEDS_JSON: ${{ toJSON(needs) }}
-      ALLOWED_SKIPS: '{"merge_group": ["version", "manual"]}'
+      ALLOWED_SKIPS: '{"merge_group": ["version", "demo-run", "manual"]}'
     steps:
       - name: Require complete successful verification evidence
         run: |

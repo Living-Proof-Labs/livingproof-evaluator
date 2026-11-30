@@ -179,6 +179,8 @@ def test_verify_permissions_are_unchanged() -> None:
         {"contents": "read"},
         {"contents": "read", "checks": "write"},
         {"contents": "read"},
+        # demo-run: capability-verifier's comment job declares it; comment stays off (#98).
+        {"contents": "read", "pull-requests": "write"},
         {"contents": "read"},
         {"contents": "write"},
         {"contents": "read", "pages": "write", "id-token": "write"},
