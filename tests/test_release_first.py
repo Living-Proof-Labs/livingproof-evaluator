@@ -56,19 +56,22 @@ def test_main_demo_run_and_manual_depend_on_the_published_release(name):
         assert not allows(gate, RELEASED | overrides), overrides
 
 
-def test_the_main_demo_run_declares_the_mocks_at_the_released_commit():
+def test_the_main_demo_run_declares_the_mocks_at_the_release_tag():
     demo = job(VERIFY, "demo-run-release")
     pr = job(VERIFY, "demo-run")
     pin = re.search(rf"uses: {ACTION}/\.github/workflows/report\.yml@\S+ # \S+", pr)[0]
     assert pin in demo
     declared = re.findall(r"^\s+- (Living-Proof-Labs/.+)$", demo, re.MULTILINE)
-    commit = "${{ needs.release.outputs.commit }}"
+    tag = "${{ needs.release.outputs.git-tag }}"
     assert declared == [
-        f"Living-Proof-Labs/livingproof-evaluator@{commit}/mock/mock-evaluator-{name}.json"
+        f"Living-Proof-Labs/livingproof-evaluator@{tag}/mock/mock-evaluator-{name}.json"
         for name in ("a", "b")
     ]
     assert "github.sha" not in "".join(declared)
     assert "semver-version" not in demo
+    # The run's ref stays the G1 robot's commit; only the evaluator lines carry the tag.
+    assert "repository: Living-Proof-Labs/livingproof-unitree-g1" in demo
+    assert re.search(r"^      ref: [0-9a-f]{40}$", demo, re.MULTILINE)
 
 
 def test_the_main_manual_is_built_from_the_release_outputs():
