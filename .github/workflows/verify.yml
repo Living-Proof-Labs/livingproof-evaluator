@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-# Pull requests build a read-only preview. A verified current-main push can release
-# its exact sealed manual, then deploy separately with the existing Pages permissions.
+# Pull requests build a read-only preview. A verified current-main push releases first,
+# then runs the demo and builds the manual from the release's tag and commit (#109),
+# and deploys that manual separately with the existing Pages permissions.
 # This repository has no published development image. Until one exists, this job is
 # the documented fallback: GitHub-hosted ubuntu-24.04, the pinned uv setup action,
 # and Task 3.54.0, running the same `task setup` and `task verify` commands as a
@@ -94,7 +95,9 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color
   version:
-    if: github.event_name == 'push' || github.base_ref == 'main'
+    # The candidate forecast, for pull request previews into main only. A main push
+    # never resolves a forecast before `release` (#109, releases.md).
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
     permissions:
       contents: read
     uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@2860f01975cb66c5dd652c2d7b8500486668ed6a # v9.11.0
@@ -102,8 +105,8 @@ jobs:
     name: Demo run with mock evaluators
     # Demo data from mock evaluators (#98): one Unitree G1 stock MuJoCo hallway trial,
     # declaring only this repository's two mock evaluators at the commit under test.
-    # The merge queue skips it, like the manual it feeds.
-    if: github.event_name != 'merge_group'
+    # Pull requests only. A main push runs demo-run-release after the release instead (#109).
+    if: github.event_name == 'pull_request'
     # capability-verifier's comment job declares pull-requests: write.
     # With comment left false it never writes.
     permissions:
@@ -117,16 +120,17 @@ jobs:
       ref: d554c8243a12849dc7fe8acc1921bb3d4e5239a7
       artifact-name: demo-verification-report
       evaluators: |
-        - Living-Proof-Labs/livingproof-evaluator@${{ github.event.pull_request.head.sha || github.sha }}/mock/mock-evaluator-a.json
-        - Living-Proof-Labs/livingproof-evaluator@${{ github.event.pull_request.head.sha || github.sha }}/mock/mock-evaluator-b.json
+        - Living-Proof-Labs/livingproof-evaluator@${{ github.event.pull_request.head.sha }}/mock/mock-evaluator-a.json
+        - Living-Proof-Labs/livingproof-evaluator@${{ github.event.pull_request.head.sha }}/mock/mock-evaluator-b.json
   manual:
+    # Pull request preview from the candidate. A main push builds manual-release instead (#109).
     needs: [version, demo-run]
     if: >-
       !cancelled() &&
+      github.event_name == 'pull_request' &&
       needs.demo-run.result == 'success' &&
       (needs.version.result == 'success' ||
-       (github.event_name == 'pull_request' && github.base_ref != 'main' &&
-        needs.version.result == 'skipped'))
+       (github.base_ref != 'main' && needs.version.result == 'skipped'))
     permissions:
       contents: read
     uses: ./.github/workflows/manual.yml
@@ -148,7 +152,7 @@ jobs:
     permissions: {}
     env:
       NEEDS_JSON: ${{ toJSON(needs) }}
-      ALLOWED_SKIPS: '{"merge_group": ["version", "demo-run", "manual"]}'
+      ALLOWED_SKIPS: '{"merge_group": ["version", "demo-run", "manual"], "push": ["version", "demo-run", "manual"]}'
     steps:
       - name: Require complete successful verification evidence
         run: |
@@ -175,36 +179,72 @@ jobs:
           print("All verification jobs passed: " + ", ".join(sorted(needs)))
           PYTHON
   release:
-    needs: [verify, version, manual]
+    needs: [verify]
     if: >-
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
-      needs.verify.result == 'success' &&
-      needs.version.result == 'success' &&
-      needs.manual.result == 'success' &&
-      needs.version.outputs.version != '' &&
-      needs.version.outputs.version == needs.version.outputs.semver-version &&
-      needs.version.outputs.git-tag == format('v{0}', needs.version.outputs.version) &&
-      needs.version.outputs.commit == github.sha &&
-      needs.version.outputs.run-id == github.run_id &&
-      needs.version.outputs.run-attempt == github.run_attempt &&
-      needs.manual.outputs.artifact-id != '' &&
-      needs.manual.outputs.digest != ''
+      needs.verify.result == 'success'
     permissions:
       contents: write
     uses: ./.github/workflows/release.yml
+  demo-run-release:
+    name: Demo run with mock evaluators on the release
+    # Release-first (#109): after `release` has tagged the commit, the mocks are declared
+    # at that release tag. `ref` stays the G1 robot's commit, as in the pull request run.
+    needs: release
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      needs.release.result == 'success' &&
+      needs.release.outputs.published == 'true' &&
+      needs.release.outputs.version != '' &&
+      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
+      needs.release.outputs.commit == github.sha
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@90edcceeb1654501a7f8f19e120f765300ae54fc # v4.2.0
     with:
-      version: ${{ needs.version.outputs.version }}
-      commit: ${{ needs.version.outputs.commit }}
+      definitions: demo/verifications/*.toml
+      repository: Living-Proof-Labs/livingproof-unitree-g1
+      # The peeled commit of livingproof-unitree-g1 v2.3.34, as the definition's lock records.
+      ref: d554c8243a12849dc7fe8acc1921bb3d4e5239a7
+      artifact-name: demo-verification-report
+      evaluators: |
+        - Living-Proof-Labs/livingproof-evaluator@${{ needs.release.outputs.git-tag }}/mock/mock-evaluator-a.json
+        - Living-Proof-Labs/livingproof-evaluator@${{ needs.release.outputs.git-tag }}/mock/mock-evaluator-b.json
+  manual-release:
+    # Release-first (#109): the manual for the release's version and commit, with its demo run.
+    needs: [release, demo-run-release]
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      needs.release.result == 'success' &&
+      needs.demo-run-release.result == 'success' &&
+      needs.release.outputs.published == 'true' &&
+      needs.release.outputs.version != '' &&
+      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
+      needs.release.outputs.commit == github.sha
+    permissions:
+      contents: read
+    uses: ./.github/workflows/manual.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+      commit: ${{ needs.release.outputs.commit }}
+      run: ${{ github.run_id }}
+      attempt: ${{ github.run_attempt }}
+      demo-reports-artifact: demo-verification-report
   deploy-manual:
-    needs: [version, manual, release]
+    needs: [release, manual-release]
     if: >-
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
       needs.release.outputs.published == 'true' &&
-      needs.release.outputs.git-tag == needs.version.outputs.git-tag &&
-      needs.release.outputs.version == needs.version.outputs.version &&
-      needs.release.outputs.commit == needs.version.outputs.commit
+      needs.release.outputs.version != '' &&
+      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
+      needs.release.outputs.commit == github.sha &&
+      needs.manual-release.outputs.artifact-id != '' &&
+      needs.manual-release.outputs.digest != ''
     permissions:
       contents: read
       pages: write
@@ -214,7 +254,7 @@ jobs:
       release_tag: ${{ needs.release.outputs.git-tag }}
       version: ${{ needs.release.outputs.version }}
       commit: ${{ needs.release.outputs.commit }}
-      run: ${{ needs.version.outputs.run-id }}
-      attempt: ${{ needs.version.outputs.run-attempt }}
-      artifact_id: ${{ needs.manual.outputs.artifact-id }}
-      digest: ${{ needs.manual.outputs.digest }}
+      run: ${{ github.run_id }}
+      attempt: ${{ github.run_attempt }}
+      artifact_id: ${{ needs.manual-release.outputs.artifact-id }}
+      digest: ${{ needs.manual-release.outputs.digest }}

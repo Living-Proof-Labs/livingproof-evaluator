@@ -32,10 +32,10 @@ or released evaluator binary exists here. Historical rendered manuals are not ma
 
 The Repository manual job retains HTML and individual JUnit checks for 14 days.
 Pull requests to main build a read-only versioned preview; pull requests to other
-branches keep a development preview. Verify on main tests and seals an internal
-manual identified by the selected contract version, source and run. That artifact
-is not a published release. Only after the exact stable tag and its immutable
-release exist can the Pages job deploy the same verified bytes.
+branches keep a development preview. Verify on main releases first. After the
+release tags the commit, it runs the demo and builds, tests and seals the manual
+for the release's version and commit. The Pages job checks the exact stable tag
+and its immutable release, then deploys those same verified bytes.
 
 The protected deployment job keeps Pages and identity-token write permissions
 separate from the release writer. It checks the same-run Pages archive by both ID

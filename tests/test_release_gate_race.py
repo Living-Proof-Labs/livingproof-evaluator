@@ -45,21 +45,12 @@ CONTEXT = {
     "github.run_id": "100",
     "github.run_attempt": "3",
     "needs.verify.result": "success",
-    "needs.version.result": "success",
-    "needs.manual.result": "success",
-    "needs.version.outputs.version": "1.8.7",
-    "needs.version.outputs.semver-version": "1.8.7",
-    "needs.version.outputs.git-tag": "v1.8.7",
-    "needs.version.outputs.commit": "head",
-    "needs.version.outputs.run-id": "100",
-    "needs.version.outputs.run-attempt": "3",
-    "needs.manual.outputs.artifact-id": "42",
-    "needs.manual.outputs.digest": "a" * 64,
     "needs.release.outputs.published": "true",
     "needs.release.outputs.git-tag": "v1.8.7",
     "needs.release.outputs.version": "1.8.7",
     "needs.release.outputs.commit": "head",
-    "inputs.commit": "head",
+    "needs.manual-release.outputs.artifact-id": "42",
+    "needs.manual-release.outputs.digest": "a" * 64,
 }
 
 
@@ -70,25 +61,12 @@ BAD_CONTEXTS = [
     {"github.event_name": "merge_group"},
     {"github.ref": "refs/heads/feature"},
     {"needs.verify.result": "failure"},
-    {"needs.version.result": "cancelled"},
-    {"needs.manual.result": "skipped"},
-    {
-        "needs.version.outputs.version": "",
-        "needs.version.outputs.semver-version": "",
-        "needs.version.outputs.git-tag": "v",
-    },
-    {"needs.version.outputs.semver-version": "1.8.7-pr.64.2.1"},
-    {"needs.version.outputs.git-tag": "v1.8.6"},
-    {"needs.version.outputs.commit": "old"},
-    {"needs.version.outputs.run-id": "99"},
-    {"needs.version.outputs.run-attempt": "2"},
-    {"needs.manual.outputs.artifact-id": ""},
-    {"needs.manual.outputs.digest": ""},
+    {"needs.verify.result": "skipped"},
 ]
 
 
 @pytest.mark.parametrize("overrides", BAD_CONTEXTS)
-def test_only_verified_current_attempt_main_plan_with_sealed_build_releases(overrides):
+def test_only_a_verified_main_push_releases(overrides):
     gate = condition(VERIFY, "release")
     assert allows(gate, CONTEXT)
     assert not allows(gate, CONTEXT | overrides)
@@ -110,6 +88,8 @@ def test_removing_any_gate_clause_admits_an_invalid_context():
         {"needs.release.outputs.git-tag": "v1.8.6"},
         {"needs.release.outputs.version": "1.8.6"},
         {"needs.release.outputs.commit": "old"},
+        {"needs.manual-release.outputs.artifact-id": ""},
+        {"needs.manual-release.outputs.digest": ""},
     ],
 )
 def test_pages_only_consumes_an_exact_published_stable_release(overrides):
@@ -124,7 +104,7 @@ def test_release_child_still_requires_trusted_same_source():
         assert allows(gate, CONTEXT)
         for invalid in ("pull_request", "workflow_dispatch", "workflow_run"):
             assert not allows(gate, CONTEXT | {"github.event_name": invalid})
-        assert not allows(gate, CONTEXT | {"inputs.commit": "old"})
+        assert not allows(gate, CONTEXT | {"github.ref": "refs/heads/feature"})
 
 
 @pytest.mark.skipif(not os.environ.get("LIVINGPROOF_NETWORK"), reason="set LIVINGPROOF_NETWORK=1")
