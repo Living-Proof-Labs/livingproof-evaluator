@@ -78,7 +78,7 @@ def test_release_workflow_triggers_only_after_verify() -> None:
     verify = _text(VERIFY)
     assert "name: Verify\n" in verify
     caller = _job(verify, "release")
-    assert "needs: [verify, version, manual]" in caller
+    assert "needs: [verify, version]" in caller
     assert "uses: ./.github/workflows/release.yml" in caller
     assert "needs: current-main" in _job(text, "release")
     assert "steps:" not in _job(text, "release")
@@ -183,6 +183,9 @@ def test_verify_permissions_are_unchanged() -> None:
         {"contents": "read", "pull-requests": "write"},
         {"contents": "read"},
         {"contents": "write"},
+        # demo-run-release and manual-release run after the release (#109).
+        {"contents": "read", "pull-requests": "write"},
+        {"contents": "read"},
         {"contents": "read", "pages": "write", "id-token": "write"},
     ]
 

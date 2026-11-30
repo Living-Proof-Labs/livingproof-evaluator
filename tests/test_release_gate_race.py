@@ -46,15 +46,12 @@ CONTEXT = {
     "github.run_attempt": "3",
     "needs.verify.result": "success",
     "needs.version.result": "success",
-    "needs.manual.result": "success",
     "needs.version.outputs.version": "1.8.7",
     "needs.version.outputs.semver-version": "1.8.7",
     "needs.version.outputs.git-tag": "v1.8.7",
     "needs.version.outputs.commit": "head",
     "needs.version.outputs.run-id": "100",
     "needs.version.outputs.run-attempt": "3",
-    "needs.manual.outputs.artifact-id": "42",
-    "needs.manual.outputs.digest": "a" * 64,
     "needs.release.outputs.published": "true",
     "needs.release.outputs.git-tag": "v1.8.7",
     "needs.release.outputs.version": "1.8.7",
@@ -71,7 +68,6 @@ BAD_CONTEXTS = [
     {"github.ref": "refs/heads/feature"},
     {"needs.verify.result": "failure"},
     {"needs.version.result": "cancelled"},
-    {"needs.manual.result": "skipped"},
     {
         "needs.version.outputs.version": "",
         "needs.version.outputs.semver-version": "",
@@ -82,13 +78,11 @@ BAD_CONTEXTS = [
     {"needs.version.outputs.commit": "old"},
     {"needs.version.outputs.run-id": "99"},
     {"needs.version.outputs.run-attempt": "2"},
-    {"needs.manual.outputs.artifact-id": ""},
-    {"needs.manual.outputs.digest": ""},
 ]
 
 
 @pytest.mark.parametrize("overrides", BAD_CONTEXTS)
-def test_only_verified_current_attempt_main_plan_with_sealed_build_releases(overrides):
+def test_only_verified_current_attempt_main_plan_releases(overrides):
     gate = condition(VERIFY, "release")
     assert allows(gate, CONTEXT)
     assert not allows(gate, CONTEXT | overrides)
