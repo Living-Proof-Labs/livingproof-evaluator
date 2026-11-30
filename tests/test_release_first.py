@@ -107,3 +107,22 @@ def test_the_gate_lets_a_main_push_skip_the_pull_request_previews():
     assert allowed["push"] == ["demo-run", "manual"]
     for name in POST_RELEASE:
         assert name not in gate
+
+
+def _action_call(name: str) -> tuple[str, str]:
+    """The Action pin and `with:` inputs, with the evaluator lines' commit or tag blanked."""
+    body = job(VERIFY, name)
+    uses = re.search(r"^    uses: (.+)$", body, re.MULTILINE)[1]
+    inputs = re.search(r"^    with:\n((?:      .*\n)+)", body, re.MULTILINE)[1]
+    evaluator = r"^(\s+- Living-Proof-Labs/livingproof-evaluator@).+?(/mock/[\w.-]+)$"
+    assert len(re.findall(evaluator, inputs, re.MULTILINE)) == 2, name
+    return uses, re.sub(evaluator, r"\1<ref>\2", inputs, flags=re.MULTILINE)
+
+
+def test_the_preview_and_release_demo_runs_differ_only_in_the_evaluator_lines():
+    pr_uses, pr_inputs = _action_call("demo-run")
+    release_uses, release_inputs = _action_call("demo-run-release")
+    assert release_uses == pr_uses
+    assert release_inputs == pr_inputs
+    for key in ("definitions", "repository", "ref", "artifact-name", "evaluators"):
+        assert re.search(rf"^      {key}: ", pr_inputs, re.MULTILINE), key
