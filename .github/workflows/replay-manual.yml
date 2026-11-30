@@ -14,7 +14,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@2860f01975cb66c5dd652c2d7b8500486668ed6a # v9.11.0
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@bd98acfdface82eff4efea6394b0f026782aa443 # v9.11.1
     with:
       replay-tag: ${{ inputs.replay_tag }}
   manual:
