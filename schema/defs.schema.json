@@ -76,6 +76,22 @@
       "type": "array",
       "minItems": 1,
       "items": {"$ref": "#/$defs/input_ref"}
+    },
+    "step_details": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional numbers behind a per-step verdict: the measured value, the limit it was graded against, how far the observed value is from that limit, and their unit. The field is generic: any evaluator kind that reports per-step results can use it. A step may omit this object. When it is present, all four fields are required.",
+      "required": ["observed", "threshold", "margin", "unit"],
+      "properties": {
+        "observed": {"type": "number", "description": "The measured value."},
+        "threshold": {"type": "number", "description": "The limit the step was graded against."},
+        "margin": {"type": "number", "description": "How far the observed value is from the threshold."},
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The unit of observed, threshold, and margin."
+        }
+      }
     }
   }
 }
