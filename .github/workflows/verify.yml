@@ -97,7 +97,7 @@ jobs:
     if: github.event_name == 'push' || github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@4248e137f5dd560902b88c4d799b85347109ec90 # v9.10.6
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@0351b92cd7af311cfe974646cf18cb020b5d06ff # v9.10.7
   manual:
     needs: version
     if: >-
