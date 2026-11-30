@@ -37,6 +37,7 @@ nav:
   - Reference:
       - Contracts: contracts.md
       - Tasks: tasks.md
+  - Demo reports: docs/demo-reports.md
   - Verification: docs/manual.md
   - Contribute: docs/contribute.md
   - Version and source: version.md

@@ -1,7 +1,7 @@
 [project]
 name = "livingproof-evaluator"
 version = "0.0.0"
-description = "Evaluator contract schemas and examples. No evaluator implementation."
+description = "Evaluator contract schemas and examples, plus plainly fake mock evaluators for demos."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }
@@ -15,6 +15,15 @@ dev = [
   "ruff>=0.8.4",
 ]
 
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+# The loader installs this repository at a mock descriptor's commit; the wheel holds
+# only the mock evaluators (#98). The contract tooling stays uninstalled.
+[tool.hatch.build.targets.wheel]
+packages = ["src/livingproof_evaluator_mock"]
+
 [tool.uv]
 package = false
 
@@ -25,4 +34,4 @@ pythonpath = ["tests", "tools"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["tests"]
+src = ["src", "tests"]
