@@ -42,7 +42,7 @@ jobs:
       inputs.commit == github.sha
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@4248e137f5dd560902b88c4d799b85347109ec90 # v9.10.6
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@0351b92cd7af311cfe974646cf18cb020b5d06ff # v9.10.7
     with:
       expected-version: ${{ inputs.version }}
       expected-commit: ${{ inputs.commit }}
