@@ -2,9 +2,6 @@
 name: Release
 on:
   workflow_call:
-    inputs:
-      version: {type: string, required: true}
-      commit: {type: string, required: true}
     outputs:
       published:
         value: ${{ jobs.release.outputs.published }}
@@ -20,8 +17,7 @@ jobs:
   current-main:
     if: >-
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/main' &&
-      inputs.commit == github.sha
+      github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -29,7 +25,7 @@ jobs:
       - name: Require current main before the release writer
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE: ${{ inputs.commit }}
+          CANDIDATE: ${{ github.sha }}
         run: |
           set -euo pipefail
           current=$(gh api repos/Living-Proof-Labs/livingproof-evaluator/git/ref/heads/main --jq .object.sha)
@@ -38,11 +34,7 @@ jobs:
     needs: current-main
     if: >-
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/main' &&
-      inputs.commit == github.sha
+      github.ref == 'refs/heads/main'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@999b38751df5f4012b02e695c76b6e546132bef1 # v9.10.11
-    with:
-      expected-version: ${{ inputs.version }}
-      expected-commit: ${{ inputs.commit }}
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@2860f01975cb66c5dd652c2d7b8500486668ed6a # v9.11.0

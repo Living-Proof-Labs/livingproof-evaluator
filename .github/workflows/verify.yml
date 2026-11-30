@@ -95,10 +95,12 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color
   version:
-    if: github.event_name == 'push' || github.base_ref == 'main'
+    # The candidate forecast, for pull request previews into main only. A main push
+    # never resolves a forecast before `release` (#109, releases.md).
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@999b38751df5f4012b02e695c76b6e546132bef1 # v9.10.11
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@2860f01975cb66c5dd652c2d7b8500486668ed6a # v9.11.0
   demo-run:
     name: Demo run with mock evaluators
     # Demo data from mock evaluators (#98): one Unitree G1 stock MuJoCo hallway trial,
@@ -150,7 +152,7 @@ jobs:
     permissions: {}
     env:
       NEEDS_JSON: ${{ toJSON(needs) }}
-      ALLOWED_SKIPS: '{"merge_group": ["version", "demo-run", "manual"], "push": ["demo-run", "manual"]}'
+      ALLOWED_SKIPS: '{"merge_group": ["version", "demo-run", "manual"], "push": ["version", "demo-run", "manual"]}'
     steps:
       - name: Require complete successful verification evidence
         run: |
@@ -177,24 +179,14 @@ jobs:
           print("All verification jobs passed: " + ", ".join(sorted(needs)))
           PYTHON
   release:
-    needs: [verify, version]
+    needs: [verify]
     if: >-
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
-      needs.verify.result == 'success' &&
-      needs.version.result == 'success' &&
-      needs.version.outputs.version != '' &&
-      needs.version.outputs.version == needs.version.outputs.semver-version &&
-      needs.version.outputs.git-tag == format('v{0}', needs.version.outputs.version) &&
-      needs.version.outputs.commit == github.sha &&
-      needs.version.outputs.run-id == github.run_id &&
-      needs.version.outputs.run-attempt == github.run_attempt
+      needs.verify.result == 'success'
     permissions:
       contents: write
     uses: ./.github/workflows/release.yml
-    with:
-      version: ${{ needs.version.outputs.version }}
-      commit: ${{ needs.version.outputs.commit }}
   demo-run-release:
     name: Demo run with mock evaluators on the release
     # Release-first (#109): after `release` has tagged the commit, the mocks are declared
@@ -223,7 +215,7 @@ jobs:
         - Living-Proof-Labs/livingproof-evaluator@${{ needs.release.outputs.git-tag }}/mock/mock-evaluator-b.json
   manual-release:
     # Release-first (#109): the manual for the release's version and commit, with its demo run.
-    needs: [version, release, demo-run-release]
+    needs: [release, demo-run-release]
     if: >-
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
@@ -232,27 +224,27 @@ jobs:
       needs.release.outputs.published == 'true' &&
       needs.release.outputs.version != '' &&
       needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
-      needs.release.outputs.commit == github.sha &&
-      needs.version.outputs.run-id == github.run_id &&
-      needs.version.outputs.run-attempt == github.run_attempt
+      needs.release.outputs.commit == github.sha
     permissions:
       contents: read
     uses: ./.github/workflows/manual.yml
     with:
       version: ${{ needs.release.outputs.version }}
       commit: ${{ needs.release.outputs.commit }}
-      run: ${{ needs.version.outputs.run-id }}
-      attempt: ${{ needs.version.outputs.run-attempt }}
+      run: ${{ github.run_id }}
+      attempt: ${{ github.run_attempt }}
       demo-reports-artifact: demo-verification-report
   deploy-manual:
-    needs: [version, manual-release, release]
+    needs: [release, manual-release]
     if: >-
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
       needs.release.outputs.published == 'true' &&
-      needs.release.outputs.git-tag == needs.version.outputs.git-tag &&
-      needs.release.outputs.version == needs.version.outputs.version &&
-      needs.release.outputs.commit == needs.version.outputs.commit
+      needs.release.outputs.version != '' &&
+      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
+      needs.release.outputs.commit == github.sha &&
+      needs.manual-release.outputs.artifact-id != '' &&
+      needs.manual-release.outputs.digest != ''
     permissions:
       contents: read
       pages: write
@@ -262,7 +254,7 @@ jobs:
       release_tag: ${{ needs.release.outputs.git-tag }}
       version: ${{ needs.release.outputs.version }}
       commit: ${{ needs.release.outputs.commit }}
-      run: ${{ needs.version.outputs.run-id }}
-      attempt: ${{ needs.version.outputs.run-attempt }}
+      run: ${{ github.run_id }}
+      attempt: ${{ github.run_attempt }}
       artifact_id: ${{ needs.manual-release.outputs.artifact-id }}
       digest: ${{ needs.manual-release.outputs.digest }}

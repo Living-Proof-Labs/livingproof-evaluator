@@ -21,7 +21,7 @@ def test_the_gate_skips_the_pull_request_demo_run_and_manual_only_outside_pull_r
     allowed = json.loads(re.search(r"ALLOWED_SKIPS: '([^']*)'", gate)[1])
     assert allowed == {
         "merge_group": ["version", "demo-run", "manual"],
-        "push": ["demo-run", "manual"],
+        "push": ["version", "demo-run", "manual"],
     }
     assert "if: github.event_name == 'pull_request'" in job(VERIFY, "demo-run")
 
