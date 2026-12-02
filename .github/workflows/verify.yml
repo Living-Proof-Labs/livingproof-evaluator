@@ -112,7 +112,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@d3fee55f1690861c5f66077956cff5d473b2c011 # v5.0.0
+    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@a37f1e8d24b1562c0f3db8274a363419398f1a8b # v5.0.3
     with:
       definitions: demo/verifications/*.toml
       repository: Living-Proof-Labs/livingproof-unitree-g1
@@ -203,7 +203,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@d3fee55f1690861c5f66077956cff5d473b2c011 # v5.0.0
+    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@a37f1e8d24b1562c0f3db8274a363419398f1a8b # v5.0.3
     with:
       definitions: demo/verifications/*.toml
       repository: Living-Proof-Labs/livingproof-unitree-g1
