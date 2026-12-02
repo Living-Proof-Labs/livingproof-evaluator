@@ -23,6 +23,9 @@ def allows(expr: str, context: dict) -> bool:
     """Evaluate the exact workflow condition, rejecting unsupported syntax."""
     results = []
     for clause in expr.split("&&"):
+        if clause.strip() == "github.ref_protected":
+            results.append(context.get("github.ref_protected") is True)
+            continue
         match = re.fullmatch(
             r"\s*([\w.-]+)\s*(==|!=)\s*('[^']*'|[\w.-]+|format\('v\{0\}', [\w.-]+\))\s*",
             clause,
@@ -39,9 +42,11 @@ def allows(expr: str, context: dict) -> bool:
 
 
 CONTEXT = {
+    "github.repository": "Living-Proof-Labs/livingproof-evaluator",
     "github.event_name": "push",
     "github.ref": "refs/heads/main",
     "github.sha": "head",
+    "github.ref_protected": True,
     "github.run_id": "100",
     "github.run_attempt": "3",
     "needs.verify.result": "success",
@@ -105,6 +110,8 @@ def test_release_child_still_requires_trusted_same_source():
         for invalid in ("pull_request", "workflow_dispatch", "workflow_run"):
             assert not allows(gate, CONTEXT | {"github.event_name": invalid})
         assert not allows(gate, CONTEXT | {"github.ref": "refs/heads/feature"})
+        assert not allows(gate, CONTEXT | {"github.ref_protected": False})
+        assert not allows(gate, CONTEXT | {"github.repository": "fork/livingproof-evaluator"})
 
 
 @pytest.mark.skipif(not os.environ.get("LIVINGPROOF_NETWORK"), reason="set LIVINGPROOF_NETWORK=1")
@@ -134,3 +141,27 @@ def test_pinned_shared_release_checks_out_and_asserts_github_sha() -> None:
     assert "if (head !== process.env.GITHUB_SHA)" in runner
     assert "throw new Error('Checked-out HEAD must match the triggering commit')" in runner
     assert "git fetch" not in runner and "git pull" not in runner
+
+
+def test_package_and_publish_require_the_exact_protected_release():
+    context = CONTEXT | {
+        "needs.release.outputs.draft-created": "true",
+        "needs.package.result": "success",
+        "needs.package.outputs.artifact-id": "75",
+    }
+    for name in ("package", "publish"):
+        gate = condition(RELEASE, name)
+        assert allows(gate, context)
+        for rejected in (
+            {"github.event_name": "pull_request"},
+            {"github.repository": "fork/livingproof-evaluator"},
+            {"github.ref_protected": False},
+            {"needs.release.outputs.commit": "old"},
+        ):
+            assert not allows(gate, context | rejected)
+    assert not allows(
+        condition(RELEASE, "package"), context | {"needs.release.outputs.draft-created": "false"}
+    )
+    assert not allows(
+        condition(RELEASE, "publish"), context | {"needs.package.outputs.artifact-id": ""}
+    )

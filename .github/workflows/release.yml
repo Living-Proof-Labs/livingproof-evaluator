@@ -4,7 +4,7 @@ on:
   workflow_call:
     outputs:
       published:
-        value: ${{ jobs.release.outputs.published }}
+        value: ${{ jobs.publish.outputs.published }}
       git-tag:
         value: ${{ jobs.release.outputs.git-tag }}
       version:
@@ -16,8 +16,10 @@ permissions:
 jobs:
   current-main:
     if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-evaluator' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/main'
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -33,8 +35,88 @@ jobs:
   release:
     needs: current-main
     if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-evaluator' &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/main'
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected
     permissions:
       contents: write
     uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@a150200fe5296e3f2e7fa8ba4eb6628b0858f34b # v9.14.2
+    with:
+      draft-release: true
+  package:
+    needs: release
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-evaluator' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected &&
+      needs.release.outputs.draft-created == 'true' &&
+      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
+      needs.release.outputs.commit == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.assets.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.release.outputs.git-tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          python-version: '3.12'
+      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+        with:
+          version: '3.54.0'
+      - name: Build and verify the exact tagged evaluator distributions
+        env:
+          RELEASE_TAG: ${{ needs.release.outputs.git-tag }}
+          RELEASE_COMMIT: ${{ needs.release.outputs.commit }}
+        run: task package:release
+      - id: assets
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: exact-evaluator-release-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: [release, package]
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-evaluator' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected &&
+      needs.package.result == 'success' &&
+      needs.release.outputs.commit == github.sha &&
+      needs.package.outputs.artifact-id != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      published: ${{ steps.complete.outputs.published }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact-id }}
+          path: dist/
+          merge-multiple: true
+      - name: Check wheel and source checksums
+        working-directory: dist
+        run: sha256sum --strict -c SHA256SUMS
+      - name: Attach assets, publish draft release, and verify public downloads
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@a150200fe5296e3f2e7fa8ba4eb6628b0858f34b # v9.14.2
+        with:
+          asset-policy: strict
+          tag: ${{ needs.release.outputs.git-tag }}
+          assets: |
+            dist/*.whl
+            dist/*.tar.gz
+            dist/SHA256SUMS
+      - id: complete
+        run: echo 'published=true' >> "$GITHUB_OUTPUT"

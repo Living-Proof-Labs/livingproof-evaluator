@@ -1,10 +1,10 @@
 [project]
 name = "livingproof-evaluator"
-version = "0.0.0"
+dynamic = ["version"]
 description = "Evaluator contract schemas and examples, plus plainly fake mock evaluators for demos."
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
 dependencies = []
 
 [dependency-groups]
@@ -12,14 +12,22 @@ dev = [
   "defusedxml>=0.7.1",
   # Builds the wheel in tests/test_schema_in_wheel.py; same pin as build-system.
   "hatchling==1.33.0",
+  "hatch-vcs==0.5.0",
   "jsonschema>=4.23.0",
   "pytest>=8.3.4",
   "ruff>=0.8.4",
 ]
 
 [build-system]
-requires = ["hatchling==1.33.0"]
+requires = ["hatchling==1.33.0", "hatch-vcs==0.5.0"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "vcs"
+
+[tool.hatch.version.raw-options]
+local_scheme = "no-local-version"
+fallback_version = "0.1.dev0"
 
 # The loader installs this repository at a mock descriptor's commit (#98). The wheel
 # holds the mock evaluators and the contract schemas (#127); the rest of the contract
