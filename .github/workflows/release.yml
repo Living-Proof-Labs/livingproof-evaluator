@@ -37,4 +37,4 @@ jobs:
       github.ref == 'refs/heads/main'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@03e25e8967c9c9ba482cc2742040348988081bca # v9.14.1
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@a150200fe5296e3f2e7fa8ba4eb6628b0858f34b # v9.14.2
