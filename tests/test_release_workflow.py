@@ -151,6 +151,8 @@ def test_release_workflow_permissions_match_the_caller_set() -> None:
         {"contents": "read"},
         {"contents": "read"},
         {"contents": "write"},
+        {"contents": "read"},  # package: no release write while loading source/build tooling
+        {"contents": "write"},  # publish: no checkout or repository scripts
     ]
 
 
@@ -203,7 +205,7 @@ def test_caller_does_not_override_first_release_version() -> None:
     assert "expected-commit" not in _text(RELEASE)
     assert "with:" not in _job(_text(VERIFY), "release")
     assert "needs.version" not in _job(_text(VERIFY), "release")
-    assert "with:" not in release
+    assert "with:\n      draft-release: true" in release
     assert "tagFormat" not in _text(RELEASE)
     for name in RELEASE_CONFIG_NAMES:
         assert not (ROOT / name).exists()
@@ -234,3 +236,20 @@ def test_explicit_replay_cannot_reach_the_release_writer() -> None:
         assert "needs.version.outputs.commit == github.sha" in call
         assert "needs.version.outputs.run-attempt == github.run_attempt" in call
     assert "contents: write" not in replay
+
+
+def test_github_packaging_is_bound_to_the_exact_read_only_build() -> None:
+    text = RELEASE.read_text()
+    package = _job(text, "package")
+    publish = _job(text, "publish")
+    assert "ref: ${{ needs.release.outputs.git-tag }}" in package
+    assert "persist-credentials: false" in package
+    assert "RELEASE_COMMIT: ${{ needs.release.outputs.commit }}" in package
+    assert "run: task package:release" in package
+    assert "artifact-id: ${{ steps.assets.outputs.artifact-id }}" in package
+    assert "artifact-ids: ${{ needs.package.outputs.artifact-id }}" in publish
+    assert "sha256sum --strict -c SHA256SUMS" in publish
+    assert "publish-draft-release@" in publish and "asset-policy: strict" in publish
+    assert "actions/checkout" not in publish
+    assert "id-token:" not in text and "actions: write" not in text
+    assert "value: ${{ jobs.publish.outputs.published }}" in text

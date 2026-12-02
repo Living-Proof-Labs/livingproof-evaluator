@@ -20,6 +20,24 @@ It does not implement a particular evaluator, hold Gherkin step definitions, or 
 
 The shared envelope, the optional 1.1 descriptor, and the run-integrity contract are published here as schemas, examples, and tests. The fixtures are example data, except the publisher check, which records one real GitHub run. The hallway observable vocabulary is published as a schema, a fixture and a guide. The observation-binding format is published as a schema, three worked examples and a guide ([docs/observation-binding.md](docs/observation-binding.md)). There is no real evaluator implementation in this repository; [`mock/`](mock/) holds two plainly fake mock evaluators for the [demo reports](docs/demo-reports.md). The agreed design is in the [Living Proof Evaluator Skill — Feature Proposal](https://app.notion.com/p/414e1aa44c2981e0b8b2fcb28f47ea40).
 
+### Python contract package
+
+Packaged GitHub releases ship a pure Python wheel and source archive plus
+`SHA256SUMS`. Earlier releases are not rebuilt. Install the wheel for the tagged release you chose, then use the
+installed resource directory in your own validator:
+
+```python
+from livingproof_evaluator_schema import SCHEMA_ROOT
+
+request_schema = (SCHEMA_ROOT / "evaluator-request.schema.json").read_text(encoding="utf-8")
+```
+
+The package adds no runtime dependencies or grading implementation. The
+existing `python -m livingproof_evaluator_mock` runner remains demo-only;
+it produces labeled mock advice and never grades evidence. Its demo protocol
+version is separate from the package's stable release version.
+
+
 ## License
 
 [Apache-2.0](LICENSE).

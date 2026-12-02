@@ -30,6 +30,12 @@ tasks:
     cmds:
       - task: check
       - task: test
+  package:release:
+    desc: Build and verify Python distributions for the exact RELEASE_TAG and RELEASE_COMMIT
+    cmds:
+      - uv sync --locked --no-python-downloads
+      - uv run --locked --no-sync --no-python-downloads python tools/package_release.py --out dist
+      - uvx --with packaging==26.2 --from twine==7.0.0 twine check --strict dist/*.whl dist/*.tar.gz
   manual:setup:
     desc: Install hash-locked manual tools in an isolated environment
     cmds:
