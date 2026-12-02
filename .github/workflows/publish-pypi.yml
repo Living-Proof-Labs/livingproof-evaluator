@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Publish verified Evaluator distributions to PyPI
+run-name: PyPI ${{ inputs.release_tag }} @ ${{ inputs.source_sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing immutable Evaluator GitHub release tag
+        required: true
+        type: string
+      source_sha:
+        description: Exact protected-main release commit
+        required: true
+        type: string
+      release_run_id:
+        description: Same-repository automatic handoff run ID
+        required: true
+        type: string
+permissions: {}
+jobs:
+  prepare:
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-evaluator' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.retain.outputs.artifact-id }}
+      checksums: ${{ steps.stage.outputs.checksums }}
+    env:
+      TAG: ${{ inputs.release_tag }}
+      SOURCE_SHA: ${{ inputs.source_sha }}
+      RELEASE_RUN_ID: ${{ inputs.release_run_id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Authenticate exact terminal release and download original distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/pypi_handoff.py authenticate --record "$RUNNER_TEMP/evaluator-release.json"
+          version="${TAG#v}"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "livingproof_evaluator-${version}-py3-none-any.whl" \
+            --pattern "livingproof_evaluator-${version}.tar.gz" \
+            --pattern SHA256SUMS --dir "$RUNNER_TEMP/evaluator-release"
+          git switch --detach "$SOURCE_SHA"
+      - name: Stage only byte-identical distributions from the tagged source
+        id: stage
+        run: |
+          python3 tools/pypi_handoff.py stage --record "$RUNNER_TEMP/evaluator-release.json" \
+            --downloads "$RUNNER_TEMP/evaluator-release" --output pypi-dist
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: '3.12'
+          version: '0.13.10'
+      - name: Strict metadata and fresh installs from both staged distributions
+        run: |
+          uvx --no-config --index-url https://pypi.org/simple --from twine==7.0.0 \
+            --with packaging==26.2 twine check --strict pypi-dist/*
+          for extension in whl tar.gz; do
+            venv="$RUNNER_TEMP/evaluator-${extension}"
+            uv --no-config venv --python 3.12 --no-python-downloads "$venv"
+            uv --no-config --no-cache pip install --python "$venv/bin/python" \
+              --index-url https://pypi.org/simple pypi-dist/*."$extension"
+            uv --no-config pip check --python "$venv/bin/python"
+            export VERSION="${TAG#v}"
+            (
+              cd "$RUNNER_TEMP"
+              "$venv/bin/python" -I -c '
+          import os
+          from importlib.metadata import distribution
+          from livingproof_evaluator_schema import SCHEMA_ROOT
+          from livingproof_evaluator_mock import __main__ as mock
+          dist = distribution("livingproof-evaluator")
+          assert dist.version == os.environ["VERSION"] and not dist.requires
+          assert SCHEMA_ROOT.is_dir() and any(SCHEMA_ROOT.glob("*.json"))
+          assert mock.LABEL == "Demo data from mock evaluators."
+          '
+            )
+          done
+      - name: Retain only verified Python distributions
+        id: retain
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: evaluator-pypi-distributions-${{ github.run_attempt }}
+          path: pypi-dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: prepare
+    if: >-
+      github.repository == 'Living-Proof-Labs/livingproof-evaluator' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write
+    concurrency:
+      group: evaluator-pypi-${{ inputs.source_sha }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          path: pypi-dist/
+          merge-multiple: true
+      - name: Recheck the original bytes after artifact transfer
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/verify-pypi@a150200fe5296e3f2e7fa8ba4eb6628b0858f34b # v9.14.2
+        with:
+          checksums: ${{ needs.prepare.outputs.checksums }}
+      - name: Publish the tested original bytes using Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: pypi-dist/
