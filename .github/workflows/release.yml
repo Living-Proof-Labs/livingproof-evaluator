@@ -41,7 +41,7 @@ jobs:
       github.ref_protected
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@61a505a45bce05f8b2ff05416040f26d46b27d00 # v9.16.0
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@8fcc5d80015e27a71d4ee29740a8efc5fcddb09b # v9.17.0
     with:
       draft-release: true
   package:
@@ -110,7 +110,7 @@ jobs:
         working-directory: dist
         run: sha256sum --strict -c SHA256SUMS
       - name: Attach assets, publish draft release, and verify public downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@61a505a45bce05f8b2ff05416040f26d46b27d00 # v9.16.0
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@8fcc5d80015e27a71d4ee29740a8efc5fcddb09b # v9.17.0
         with:
           asset-policy: strict
           tag: ${{ needs.release.outputs.git-tag }}
