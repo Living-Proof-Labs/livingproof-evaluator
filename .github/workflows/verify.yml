@@ -22,7 +22,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    # The released shared Living Proof development image supplies Python, uv, Node and Task.
+    # The released shared Living Proof development image supplies Python, uv, Node and Task. Npm comes from setup-node below.
     # Root owns the files it writes to the runner's workspace, and every step runs in the image.
     container:
       image: ghcr.io/living-proof-labs/livingproof:2.5.1-development@sha256:be6209bfe87914d3b5c7a76ddda71e86c2982d9a1713d2e3738f58de591259e9
@@ -42,6 +42,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      # The checkout belongs to the runner's user and the steps run as root.
+      - name: Trust the workspace checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      # The image carries Node but not npm; the Ajv comparison tool needs both. This is the
+      # image's Node release, so the check runs on the same runtime.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.23.0'
       - run: task setup
       - run: task verify
       # The PyPI receiver's metadata and clean-install check, on archives built from this

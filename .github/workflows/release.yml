@@ -75,6 +75,9 @@ jobs:
           ref: ${{ needs.release.outputs.git-tag }}
           fetch-depth: 0
           persist-credentials: false
+      # The checkout belongs to the runner's user and the steps run as root.
+      - name: Trust the workspace checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Build and verify the exact tagged evaluator distributions
         env:
           RELEASE_TAG: ${{ needs.release.outputs.git-tag }}
