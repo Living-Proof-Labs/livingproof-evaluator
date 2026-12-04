@@ -32,6 +32,20 @@ from livingproof_evaluator_schema import SCHEMA_ROOT
 request_schema = (SCHEMA_ROOT / "evaluator-request.schema.json").read_text(encoding="utf-8")
 ```
 
+The wheel also carries the conformance material that consumers test against, copied in
+byte for byte from `examples/` and `tests/integrity_rules.py`: `EXAMPLES_ROOT` is the
+directory of example requests and results, and `integrity_rules` is the reference rules
+module.
+
+```python
+from livingproof_evaluator_schema import EXAMPLES_ROOT, integrity_rules
+
+request = (EXAMPLES_ROOT / "integrity" / "clean" / "request.json").read_text(encoding="utf-8")
+```
+
+A consumer that depends on `livingproof-evaluator` as an exact-pinned dependency gets
+these through a Renovate bump, with no copied fixtures.
+
 The package adds no runtime dependencies or grading implementation. The
 existing `python -m livingproof_evaluator_mock` runner remains demo-only;
 it produces labeled mock advice and never grades evidence. Its demo protocol

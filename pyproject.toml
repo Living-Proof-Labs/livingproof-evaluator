@@ -30,13 +30,17 @@ local_scheme = "no-local-version"
 fallback_version = "0.1.dev0"
 
 # The loader installs this repository at a mock descriptor's commit (#98). The wheel
-# holds the mock evaluators and the contract schemas (#127); the rest of the contract
-# tooling stays uninstalled. schema/ is the single source, copied in at build time.
+# holds the mock evaluators, the contract schemas (#127), and the conformance material
+# consumers test against: the example requests and results and the reference integrity
+# rules (#141). The rest of the contract tooling stays uninstalled. schema/, examples/ and
+# tests/integrity_rules.py are the single sources, copied in at build time.
 [tool.hatch.build.targets.wheel]
 packages = ["src/livingproof_evaluator_mock", "src/livingproof_evaluator_schema"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "schema" = "livingproof_evaluator_schema/schema"
+"examples" = "livingproof_evaluator_schema/examples"
+"tests/integrity_rules.py" = "livingproof_evaluator_schema/integrity_rules.py"
 
 [tool.uv]
 package = false
