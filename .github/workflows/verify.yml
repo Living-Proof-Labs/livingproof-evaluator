@@ -25,7 +25,7 @@ jobs:
     # The released shared Living Proof development image supplies Python, uv, Node and Task. Npm comes from setup-node below.
     # Root owns the files it writes to the runner's workspace, and every step runs in the image.
     container:
-      image: ghcr.io/living-proof-labs/livingproof:2.5.1-development@sha256:be6209bfe87914d3b5c7a76ddda71e86c2982d9a1713d2e3738f58de591259e9
+      image: ghcr.io/living-proof-labs/livingproof:2.5.3-development@sha256:ff441a248f82ae5617a0b02ccb0b583d20301ab6179a62b32d2f6866570343b3
       options: --user root
     timeout-minutes: 10
     permissions:
