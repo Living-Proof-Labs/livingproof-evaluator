@@ -55,9 +55,18 @@ jobs:
       needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
       needs.release.outputs.commit == github.sha
     runs-on: ubuntu-24.04
+    # The released shared Living Proof development image supplies Python, uv and Task. Root owns
+    # the files it writes to the runner's workspace, and every step runs in the image.
+    container:
+      image: ghcr.io/living-proof-labs/livingproof:2.5.1-development@sha256:be6209bfe87914d3b5c7a76ddda71e86c2982d9a1713d2e3738f58de591259e9
+      options: --user root
     timeout-minutes: 10
     permissions:
       contents: read
+    env:
+      # The image's own project environment bundles its Living Proof packages; use this
+      # checkout's environment.
+      UV_PROJECT_ENVIRONMENT: .venv
     outputs:
       artifact-id: ${{ steps.assets.outputs.artifact-id }}
     steps:
@@ -66,12 +75,6 @@ jobs:
           ref: ${{ needs.release.outputs.git-tag }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
-        with:
-          python-version: '3.12'
-      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
-        with:
-          version: '3.54.0'
       - name: Build and verify the exact tagged evaluator distributions
         env:
           RELEASE_TAG: ${{ needs.release.outputs.git-tag }}

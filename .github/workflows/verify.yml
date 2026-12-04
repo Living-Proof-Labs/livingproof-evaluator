@@ -2,11 +2,9 @@
 # Pull requests build a read-only preview. A verified current-main push releases first,
 # then runs the demo and builds the manual from the release's tag and commit (#109),
 # and deploys that manual separately with the existing Pages permissions.
-# This repository has no published development image. Until one exists, this job is
-# the documented fallback: GitHub-hosted ubuntu-24.04, the pinned uv setup action,
-# and Task 3.54.0, running the same `task setup` and `task verify` commands as a
-# local checkout. Publishing the image needs owner approval and is outside this
-# contract change, so this change does not open a tracking issue.
+# The verify job runs in the released shared Living Proof development image, pinned by digest,
+# with Task 3.54.0 and uv from that image, running the same `task setup` and `task verify`
+# commands as a local checkout.
 name: Verify
 on:
   pull_request:
@@ -24,11 +22,19 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-24.04
+    # The released shared Living Proof development image supplies Python, uv, Node and Task.
+    # Root owns the files it writes to the runner's workspace, and every step runs in the image.
+    container:
+      image: ghcr.io/living-proof-labs/livingproof:2.5.1-development@sha256:be6209bfe87914d3b5c7a76ddda71e86c2982d9a1713d2e3738f58de591259e9
+      options: --user root
     timeout-minutes: 10
     permissions:
       contents: read
       checks: write
     env:
+      # The image's own project environment bundles its Living Proof packages; use this
+      # checkout's environment.
+      UV_PROJECT_ENVIRONMENT: .venv
       ACTIONLINT_VERSION: 1.7.12
       # sha256 of actionlint_1.7.12_linux_amd64.tar.gz from the release checksums.
       ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
@@ -36,14 +42,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
-        with:
-          python-version: "3.12"
-      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
-        with:
-          version: "3.54.0"
       - run: task setup
       - run: task verify
+      # The PyPI receiver's metadata and clean-install check, on archives built from this
+      # checkout. The receiver itself runs only on main.
+      - name: Build both distributions and install each in a fresh environment
+        env:
+          SETUPTOOLS_SCM_PRETEND_VERSION: '0.0.0'
+        run: |
+          uv build --out-dir dist
+          bash tools/check_pypi_archives.sh dist 0.0.0
       # Summary mode lists cases and does not create a check run.
       # continue-on-error keeps a reporter failure off the job result; the next step is the gate.
       - name: Publish test results

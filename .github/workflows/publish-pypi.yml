@@ -57,35 +57,10 @@ jobs:
         run: |
           python3 tools/pypi_handoff.py stage --record "$RUNNER_TEMP/evaluator-release.json" \
             --downloads "$RUNNER_TEMP/evaluator-release" --output pypi-dist
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
-        with:
-          python-version: '3.12'
-          version: '0.13.10'
-      - name: Strict metadata and fresh installs from both staged distributions
-        run: |
-          uvx --no-config --index-url https://pypi.org/simple --from twine==7.0.0 \
-            --with packaging==26.2 twine check --strict pypi-dist/*
-          for extension in whl tar.gz; do
-            venv="$RUNNER_TEMP/evaluator-${extension}"
-            uv --no-config venv --python 3.12 --no-python-downloads "$venv"
-            uv --no-config --no-cache pip install --python "$venv/bin/python" \
-              --index-url https://pypi.org/simple pypi-dist/*."$extension"
-            uv --no-config pip check --python "$venv/bin/python"
-            export VERSION="${TAG#v}"
-            (
-              cd "$RUNNER_TEMP"
-              "$venv/bin/python" -I -c '
-          import os
-          from importlib.metadata import distribution
-          from livingproof_evaluator_schema import SCHEMA_ROOT
-          from livingproof_evaluator_mock import __main__ as mock
-          dist = distribution("livingproof-evaluator")
-          assert dist.version == os.environ["VERSION"] and not dist.requires
-          assert SCHEMA_ROOT.is_dir() and any(SCHEMA_ROOT.glob("*.json"))
-          assert mock.LABEL == "Demo data from mock evaluators."
-          '
-            )
-          done
+      # The released shared Living Proof image (compose.yaml), not the runner's tools: the strict
+      # metadata check, then a fresh environment for each original distribution.
+      - name: Strict metadata and fresh installs from both staged distributions in the shared image
+        run: bash tools/run_archive_check.sh pypi-dist "${TAG#v}"
       - name: Retain only verified Python distributions
         id: retain
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
