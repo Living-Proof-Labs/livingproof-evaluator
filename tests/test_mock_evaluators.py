@@ -47,7 +47,8 @@ def test_mock_descriptor_is_a_valid_advisory_implementation(name):
     document = descriptor(name)
     assert schema_errors(load_json(SCHEMA_ROOT / "implementation.schema.json"), document) == []
     assert document["id"] == f"mock-evaluator-{name}"
-    assert (document["kind"], document["grading"]) == ("advisory", "none")
+    assert "kind" not in document
+    assert document["grading"] == "none"
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
     # The loader installs this repository's root at the descriptor's commit.
     assert document["package"]["name"] == project["project"]["name"]

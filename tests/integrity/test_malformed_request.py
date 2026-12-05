@@ -230,7 +230,7 @@ def test_every_1_1_0_example_request_is_consistent() -> None:
     seen = 0
     for example in example_dirs():
         result = load_json(example / "result.json")
-        if result["evaluator"]["kind"] != "integrity":
+        if "integrity" not in result:
             continue
         request = load_json(example / "request.json")["integrity"]
         for check in result["integrity"]["checks"]:

@@ -1,16 +1,16 @@
 # Implementation descriptor
 
-An evaluator implementation ships an implementation descriptor so a loader can install and run it with no code that knows that implementation by name. The format is `livingproof-evaluator-implementation/1`. The schema is [`schema/implementation.schema.json`](../schema/implementation.schema.json). The worked examples are the Run Integrity descriptor in [`examples/implementation/run-integrity.json`](../examples/implementation/run-integrity.json), the document [livingproof-evaluator-run#67](https://github.com/Living-Proof-Labs/livingproof-evaluator-run/issues/67) ships, and the Scenario descriptor in [`examples/implementation/scenario.json`](../examples/implementation/scenario.json).
+An evaluator implementation ships an implementation descriptor so a loader can install and run it with no code that knows that implementation by name. The format is `livingproof-evaluator-implementation/2`. It has no evaluator kind. The schema is [`schema/implementation.schema.json`](../schema/implementation.schema.json). The worked examples are the Run Integrity descriptor in [`examples/implementation/run-integrity.json`](../examples/implementation/run-integrity.json), the document [livingproof-evaluator-run#67](https://github.com/Living-Proof-Labs/livingproof-evaluator-run/issues/67) ships, and the Scenario descriptor in [`examples/implementation/scenario.json`](../examples/implementation/scenario.json).
 
 ## How this differs from the result descriptor
 
-The [result descriptor](evaluator-descriptor.md) is optional display copy on a `livingproof-evaluator-result/1.1.0` result. A report renders its title, mark, tier, and findings. On that object, `kind` is a display label. The payload selector stays `evaluator.kind` on the result.
+The [result descriptor](evaluator-descriptor.md) is display copy on a `livingproof-evaluator-result/2.0.0` result. A report renders its title, mark, tier, and findings. On that object, `kind` is a display label. It selects nothing.
 
-The implementation descriptor is a file in the implementation repository. It tells a loader the distribution name, the Python module, the arguments, and the exit codes. A report does not render it, and it is not a field of the result. `kind` here is a closed enum. A consumer MUST refuse a kind it does not know.
+The implementation descriptor is a file in the implementation repository. It tells a loader the distribution name, the Python module, the arguments, and the exit codes. A report does not render it, and it is not a field of the result. It has no `kind` field. The placeholders it names decide which rules apply, and `grading` says whether it grades the robot.
 
 ## Format
 
-The format stays /1. Later kinds arrive as minor versions: a later minor version of this contract widens the `kind` enum additively, and the format identifier stays `/1`. This version's kinds are `integrity`, `advisory`, and `scenario`. A consumer MUST refuse a kind it does not know.
+The format is /2. Format /1 required a `kind` field. Removing that field is a breaking change, so the format identifier moved to a new major, and a /1 descriptor does not validate as /2. A descriptor with a `kind` field is rejected.
 
 ## Fields
 
@@ -18,16 +18,15 @@ Every field below is required. An object rejects a key the schema does not name.
 
 | Field | Meaning |
 | --- | --- |
-| `format` | The constant `livingproof-evaluator-implementation/1`. The format stays /1. |
+| `format` | The constant `livingproof-evaluator-implementation/2`. The format is /2. |
 | `id` | The `evaluator.id` this implementation writes on its results. A slug, such as `livingproof-run-integrity`. |
-| `kind` | `integrity`, `advisory`, or `scenario`. A consumer MUST refuse a kind it does not know. |
-| `grading` | `integrity` and `advisory` require `none`. `scenario` requires `robot`. Every other combination is rejected. See One grading evaluator. |
+| `grading` | `none` or `robot`. `robot` means this evaluator grades the robot. Either value goes with either result placeholder. See One grading evaluator. |
 | `package` | The distribution `name` only. See Install. |
 | `runtime` | `python`, fixed at 3.12 for now. See Runtime. |
 | `entrypoint` | `module`, the Python module a loader runs with `python -m`. |
 | `arguments` | Ordered arguments. See Placeholders. |
 | `exit_codes` | Each listed code means `result` or `refused`. See Exit codes. |
-| `result` | `result` is `livingproof-evaluator-result/1.<minor>.<patch>`. Another major is refused. `advisory` names minor 1.3 or any later 1.x minor. |
+| `result` | `result` is `livingproof-evaluator-result/2.<minor>.<patch>`. Another major is refused. |
 
 ## Install
 
@@ -49,19 +48,19 @@ A string may contain only these placeholders, each written with braces:
 | --- | --- |
 | `{evidence_manifest}` | Path of the evidence manifest. It appears in a top-level argument string, and in `media.arguments` when that object is present. |
 | `{media_dir}` | Path of the media directory when the loader has one. On the trial run it is optional. |
-| `{result}` | Path of one result file. Only integrity and advisory may use it. integrity and advisory write that file. It is not a directory. It appears in a top-level argument string. scenario rejects it. |
-| `{result_dir}` | A directory a scenario run writes into. Only `kind: scenario` may use it. The per-trial result files in that directory are the results, and each one carries the declared result format. `thresholds.json` and any other file in the directory are not results. |
-| `{thresholds}` | Path of the thresholds file a scenario trial reads. Only `kind: scenario` may use it, in a top-level trial argument or inside `then`. `integrity` and `advisory` reject it. |
+| `{result}` | Path of one result file. {result} is the path of one result file. It is not a directory. It appears in a top-level argument string. An implementation that writes `{result_dir}` rejects it. |
+| `{result_dir}` | A directory a run writes into. The per-trial result files in that directory are the results, and each one carries the declared result format. `thresholds.json` and any other file in the directory are not results. |
+| `{thresholds}` | Path of the thresholds file a trial reads. Only an implementation that writes `{result_dir}` may use it, in a top-level trial argument or inside `then`. One that writes `{result}` rejects it. |
 | `{world}` | Path of the world file the media run reads. It may appear only in `media.arguments`. |
-| `{specs_root}` | Path of a robot-capability-specs checkout, the directory that holds `specs/`. Optional, so it appears only inside a conditional whose `if` is `specs_root`. Only `kind: scenario` may use it, in the trial run or in `media.arguments`. The scenario package reads `specs/scenarios/<id>/parameters.json` from it, for the scenario the manifest's lock names. |
-| `{worlds_root}` | Path of a livingproof-worlds checkout, the directory that holds `worlds/`. Optional, so it appears only inside a conditional whose `if` is `worlds_root`. Only `kind: scenario` may use it, in the trial run or in `media.arguments`. The scenario package reads `worlds/<id>/<version>/world.json` from it and checks that file's sha256 against the lock's. |
+| `{specs_root}` | Path of a robot-capability-specs checkout, the directory that holds `specs/`. Optional, so it appears only inside a conditional whose `if` is `specs_root`. Only an implementation that writes `{result_dir}` may use it, in the trial run or in `media.arguments`. The scenario package reads `specs/scenarios/<id>/parameters.json` from it, for the scenario the manifest's lock names. |
+| `{worlds_root}` | Path of a livingproof-worlds checkout, the directory that holds `worlds/`. Optional, so it appears only inside a conditional whose `if` is `worlds_root`. Only an implementation that writes `{result_dir}` may use it, in the trial run or in `media.arguments`. The scenario package reads `worlds/<id>/<version>/world.json` from it and checks that file's sha256 against the lock's. |
 | `{identity}` | The `--identity` string the media CLI records. The package stores that string as the evaluator input URI. Today's value is `git+https://github.com/<owner>/<repo>@<commit>`. The flag also accepts a commit or an image digest. It may appear only in `media.arguments`. |
 
-Any other `{...}` token, such as `{trial_dir}`, is rejected. A placeholder that appears only inside `then` does not meet the top-level rule for `{evidence_manifest}` or `{result}`. `{evidence_manifest}` must appear in a top-level string. integrity and advisory must also include `{result}` there, because the run needs a manifest and a path for the result file. A scenario run names `{result_dir}` there instead, and rejects `{result}`. On a scenario run, `result` is never present, so `if: "result"` never fires there.
+Any other `{...}` token, such as `{trial_dir}`, is rejected. A placeholder that appears only inside `then` does not meet the top-level rule for `{evidence_manifest}` or `{result}`. `{evidence_manifest}` must appear in a top-level string. The arguments must also name exactly one of `{result}` and `{result_dir}` in a top-level string, because the run needs a manifest and a path for the result file or the result directory. An implementation that writes `{result_dir}` rejects `{result}`, and one that writes `{result}` rejects `{result_dir}`. When the arguments name `{result_dir}`, `result` is never present, so `if: "result"` never fires there.
 
-A placeholder for an optional input may appear only inside a conditional whose `if` names that input. A top-level argument string may not contain `{media_dir}`, `{world}`, `{identity}`, `{specs_root}`, or `{worlds_root}`. `{media_dir}` may appear in `then` only when `if` is `media_dir`, and it may appear in `media.arguments`. `{thresholds}` may appear in a scenario trial argument, including inside `then`. `integrity` and `advisory` reject it in either place. It may not appear in `media.arguments`.
+A placeholder for an optional input may appear only inside a conditional whose `if` names that input. A top-level argument string may not contain `{media_dir}`, `{world}`, `{identity}`, `{specs_root}`, or `{worlds_root}`. `{media_dir}` may appear in `then` only when `if` is `media_dir`, and it may appear in `media.arguments`. `{thresholds}` may appear in a trial argument that writes `{result_dir}`, including inside `then`. An implementation that writes `{result}` rejects it in either place. It may not appear in `media.arguments`.
 
-`{specs_root}` may appear in `then` only when `if` is `specs_root`, and `{worlds_root}` only when `if` is `worlds_root`. The two conditionals are scenario-only: `integrity` and `advisory` reject them, even when `then` names neither. `media.arguments` takes the same two conditionals and no other. In both runs, any other `if`, or a catalog placeholder under another `if`, is rejected.
+`{specs_root}` may appear in `then` only when `if` is `specs_root`, and `{worlds_root}` only when `if` is `worlds_root`. The two conditionals go only with `{result_dir}`: an implementation that writes `{result}` rejects them, even when `then` names neither. `media.arguments` takes the same two conditionals and no other. In both runs, any other `if`, or a catalog placeholder under another `if`, is rejected.
 
 ## Exit codes
 
@@ -73,25 +72,25 @@ The Run Integrity example maps `2` to `refused`. That mapping belongs to that im
 
 ## Result
 
-`result` is `livingproof-evaluator-result/1.<minor>.<patch>`. Another major is refused. Minor and patch are ASCII digits with no leading zero. The Run Integrity example declares `livingproof-evaluator-result/1.2.0`. An `advisory` implementation names minor 1.3 or any later 1.x minor, for example `livingproof-evaluator-result/1.3.0` or `livingproof-evaluator-result/1.4.0`. The descriptor names the one version it writes. Consumers must check that the produced result's format equals the declared value and that its major is one they support.
+`result` is `livingproof-evaluator-result/2.<minor>.<patch>`. Another major is refused. Minor and patch are ASCII digits with no leading zero. The Run Integrity example declares `livingproof-evaluator-result/2.0.0`. The descriptor names the one version it writes. Consumers must check that the produced result's format equals the declared value and that its major is one they support.
 
-## Advisory
+## Result file writers
 
-`kind` may be `advisory`. `grading` is `none`: an advisory implementation does not grade. `result` names `livingproof-evaluator-result/1.<minor>.<patch>` with minor 1.3 or any later 1.x minor. The descriptor names the one version it writes. The format identifier stays `/1`. `{media_dir}` may appear only in a conditional whose `if` is `media_dir`. An advisory descriptor has no `media` run and rejects `{thresholds}`.
+An implementation whose arguments name `{result}` writes one result file. Its `grading` is usually `none`, as in the Run Integrity and advisory examples. `{media_dir}` may appear only in a conditional whose `if` is `media_dir`. It has no `media` run, and it rejects `{thresholds}`, `{result_dir}`, and the `{specs_root}` and `{worlds_root}` conditionals.
 
-The result contract for this kind is in [advisory](advisory.md). A consumer MUST refuse a kind it does not know.
+The result contract for the advisory payload is in [advisory](advisory.md).
 
 ## Scenario
 
-`kind` may be `scenario`. `grading` is `robot`: this is the implementation that grades the robot. `result` uses the same `livingproof-evaluator-result/1.<minor>.<patch>` rule as any other descriptor. The first-party scenario evaluator writes `livingproof-evaluator-result/1.1.0`. The format identifier stays `/1`.
+The Scenario example names `{result_dir}`, so it may use the media run, `{thresholds}`, and the catalog roots. Its `grading` is `robot`: this is the implementation that grades the robot. `result` uses the same `livingproof-evaluator-result/2.<minor>.<patch>` rule as any other descriptor. The first-party scenario evaluator is shown writing `livingproof-evaluator-result/2.0.0`.
 
 This descriptor declares every scenario, hallway and world-graded alike. It adds the two optional catalog inputs `{specs_root}` and `{worlds_root}` as conditionals, in the trial run and in the media run. The scenario package reads the scenario id and revision and the world's id, version and sha256 from the manifest's run lock, loads `parameters.json` from the specs root and `world.json` from the worlds root, and checks the world's sha256 against the lock's. The lock names the files and the roots hold them. The package is [livingproof-evaluator-scenario#75](https://github.com/Living-Proof-Labs/livingproof-evaluator-scenario/issues/75), released as v1.8.0.
 
 A consumer that has the catalog checkouts supplies `{specs_root}` and `{worlds_root}`. A consumer without them leaves them out, and the conditionals that name them drop. Walk-hallway has no world and is graded on the thresholds in `{thresholds}`, so it needs neither: the consumer writes the hallway thresholds into `{thresholds}`, the run has no world document, and the media run does not run. World-graded scenarios such as walk-corner need both roots, because the route and places come from the world file. A descriptor written before these two placeholders existed validates unchanged.
 
-The trial run is `entrypoint` and `arguments`, as for every kind. The media run is the optional `media` object: `module` and a flat `arguments` list. `integrity` and `advisory` reject that key. A consumer runs the media run only when it has both a media directory and a world document; otherwise it runs no media process and writes no media result. A world document is the `{world}` file or, when `media.arguments` names `{worlds_root}`, the world the manifest's lock names inside that worlds root. The consumer substitutes `{result_dir}` separately so the two runs write different directories.
+The trial run is `entrypoint` and `arguments`, as for every implementation. The media run is the optional `media` object: `module` and a flat `arguments` list. An implementation that writes `{result}` rejects that key. A consumer runs the media run only when it has both a media directory and a world document; otherwise it runs no media process and writes no media result. A world document is the `{world}` file or, when `media.arguments` names `{worlds_root}`, the world the manifest's lock names inside that worlds root. The consumer substitutes `{result_dir}` separately so the two runs write different directories.
 
-`{result_dir}` is a directory a scenario run writes into. The per-trial result files in that directory are the results, and each one carries the declared result format. `thresholds.json` and any other file in the directory are not results.
+`{result_dir}` is a directory a run writes into. The per-trial result files in that directory are the results, and each one carries the declared result format. `thresholds.json` and any other file in the directory are not results.
 
 The worked example is [`examples/implementation/scenario.json`](../examples/implementation/scenario.json). It declares the two commands the scenario package accepts. Square brackets mark a conditional that drops when the consumer has no such input:
 

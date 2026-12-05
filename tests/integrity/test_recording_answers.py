@@ -29,7 +29,7 @@ COMPLETENESS_RECORDING = {"missing-recording", "truncated-recording", "empty-rec
 def integrity_examples():
     for example in example_dirs():
         result = load_json(example / "result.json")
-        if result["evaluator"]["kind"] == "integrity":
+        if "integrity" in result:
             yield example, result
 
 

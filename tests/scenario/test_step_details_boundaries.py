@@ -2,8 +2,8 @@
 """Boundary probes for optional per-step details (issue 95), added in verification.
 
 These cover the cases checked by hand during review: non-number values that a
-loose validator might coerce, a details value that is not a full object, every
-earlier 1.x minor, the shipped example, and that the shared definition names no
+loose validator might coerce, a details value that is not a full object, the
+shipped example, and that the shared definition names no
 evaluator.
 """
 
@@ -19,7 +19,7 @@ from support import EXAMPLES, SCHEMA_ROOT, load_json
 DETAILS = {"observed": 0.62, "threshold": 0.5, "margin": -0.12, "unit": "meters"}
 
 
-def _with(details: object, fmt: str = "livingproof-evaluator-result/1.4.0") -> dict:
+def _with(details: object, fmt: str = "livingproof-evaluator-result/2.0.0") -> dict:
     document = json.loads(json.dumps(load_json(EXAMPLES / "scenario" / "graded" / "result.json")))
     document["format"] = fmt
     document["scenario"]["steps"][1]["details"] = details
@@ -48,8 +48,8 @@ def test_integers_and_a_negative_margin_are_numbers() -> None:
     )
 
 
-@pytest.mark.parametrize("minor", ["1.1.0", "1.2.0", "1.3.0", "1.4.0"])
-def test_every_minor_from_1_1_accepts_and_omits_details(minor: str) -> None:
+@pytest.mark.parametrize("minor", ["2.0.0", "2.1.0"])
+def test_every_minor_accepts_and_omits_details(minor: str) -> None:
     fmt = f"livingproof-evaluator-result/{minor}"
     assert validate_document(_with(DETAILS, fmt)) == []
     document = _with(DETAILS, fmt)
@@ -59,7 +59,7 @@ def test_every_minor_from_1_1_accepts_and_omits_details(minor: str) -> None:
 
 def test_the_example_validates_and_its_inconclusive_step_omits_details() -> None:
     document = load_json(EXAMPLES / "scenario" / "graded-with-details" / "result.json")
-    assert document["format"] == "livingproof-evaluator-result/1.4.0"
+    assert document["format"] == "livingproof-evaluator-result/2.0.0"
     assert validate_document(document) == []
     steps = document["scenario"]["steps"]
     assert all("details" in s for s in steps if s["verdict"] in {"PASS", "FAIL"})

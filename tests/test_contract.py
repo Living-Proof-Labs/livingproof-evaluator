@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Shared envelope, both evaluator kinds, and the integrity check index."""
+"""Shared envelope, both request payloads, and the integrity check index."""
 
 from __future__ import annotations
 
@@ -33,6 +33,13 @@ from support import (
 
 K_OF_N = re.compile(r"\b\d+\s+of\s+\d+\b|\b\d+\s*/\s*\d+\b")
 ROBOT_TOKENS = {"PASS", "FAIL", "pass", "fail"}
+
+
+def payload_key(document: dict) -> str:
+    """The one request payload that is present. The payload decides, not a kind field."""
+    present = [key for key in ("scenario", "integrity") if key in document]
+    assert len(present) == 1
+    return present[0]
 
 
 def canonical(value: object) -> bytes:
@@ -85,11 +92,12 @@ def test_example_validates_against_the_envelope(example: Path) -> None:
     result = load_json(example / "result.json")
     assert_valid(request_schema(), request)
     assert_valid(result_schema(), result)
-    kind = request["evaluator"]["kind"]
+    assert "kind" not in request["evaluator"]
     assert result["evaluator"] == request["evaluator"]
     assert result["inputs"] == request["inputs"]
-    assert kind in request and kind in result
-    other = "scenario" if kind == "integrity" else "integrity"
+    payload = payload_key(request)
+    assert payload in result
+    other = "scenario" if payload == "integrity" else "integrity"
     assert other not in request
     assert other not in result
     assert request["timestamps"]["requested_at"] <= result["timestamps"]["started_at"]
@@ -101,7 +109,7 @@ def test_example_validates_against_the_envelope(example: Path) -> None:
 )
 def test_embedded_inputs_match_their_hashes(example: Path) -> None:
     request = load_json(example / "request.json")
-    payload = request[request["evaluator"]["kind"]]
+    payload = request[payload_key(request)]
     for ref in request["inputs"]:
         if ref["role"] in payload:
             digest = hashlib.sha256(canonical(payload[ref["role"]])).hexdigest()
@@ -111,7 +119,7 @@ def test_embedded_inputs_match_their_hashes(example: Path) -> None:
 def test_integrity_results_have_no_robot_verdict_shape() -> None:
     for example in example_dirs():
         result = load_json(example / "result.json")
-        if result["evaluator"]["kind"] != "integrity":
+        if "integrity" not in result:
             continue
         keys = set(walk_keys(result["integrity"]))
         assert keys.isdisjoint(ROBOT_KEYS)
@@ -124,7 +132,7 @@ def test_integrity_results_have_no_robot_verdict_shape() -> None:
 def test_integrity_run_uses_success_and_percentage() -> None:
     for example in example_dirs():
         result = load_json(example / "result.json")
-        if result["evaluator"]["kind"] != "integrity":
+        if "integrity" not in result:
             continue
         request = load_json(example / "request.json")
         payload = result["integrity"]
@@ -136,8 +144,7 @@ def test_integrity_run_uses_success_and_percentage() -> None:
         assert [trial["id"] for trial in payload["trials"]] == planned
         checks = payload["checks"]
         assert len({check["id"] for check in checks}) == len(checks)
-        minor = int(result["format"].split("/1.")[1].split(".")[0])
-        expected_run = run_summary(request["integrity"]["manifest"]["id"], checks, minor)
+        expected_run = run_summary(request["integrity"]["manifest"]["id"], checks)
         assert payload["run"] == expected_run
         by_id = {entry["id"]: entry for entry in check_registry()}
         for check in checks:
@@ -287,26 +294,39 @@ def test_evidence_cannot_hold_a_verdict() -> None:
     assert_invalid(schema, nested)
 
 
-def test_a_1_1_document_with_an_unknown_kind_or_field_is_accepted_by_a_1_0_consumer() -> None:
+def test_a_2_0_consumer_accepts_a_later_minor_with_unknown_fields_and_payloads() -> None:
     from validate_contract import consumer_accepts, validate_document
 
     clean = load_json(EXAMPLES / "integrity" / "clean" / "result.json")
     with_field = json.loads(json.dumps(clean))
-    with_field["format"] = "livingproof-evaluator-result/1.1.0"
-    with_field["future_field"] = {"note": "ignored by a 1.0 consumer"}
+    with_field["format"] = "livingproof-evaluator-result/2.1.0"
+    with_field["future_field"] = {"note": "ignored by a 2.0 consumer"}
     assert consumer_accepts(with_field) is True
     assert schema_errors(result_schema(), with_field)
+    observed = load_json(EXAMPLES / "advisory" / "battery-thermal" / "result.json")
     health = {
-        "format": "livingproof-evaluator-result/1.1.0",
-        "evaluator": dict(clean["evaluator"], kind="health"),
-        "inputs": clean["inputs"],
-        "timestamps": clean["timestamps"],
+        "format": "livingproof-evaluator-result/2.1.0",
+        "evaluator": observed["evaluator"],
+        "inputs": observed["inputs"],
+        "timestamps": observed["timestamps"],
+        "descriptor": observed["descriptor"],
         "health": {"score": 1},
         "future_field": True,
     }
     assert consumer_accepts(health) is True
     assert schema_errors(result_schema(), health)
     assert validate_document(clean) == []
+
+
+def test_a_1_x_document_is_not_a_2_0_document() -> None:
+    from validate_contract import consumer_accepts
+
+    clean = load_json(EXAMPLES / "integrity" / "clean" / "result.json")
+    old = json.loads(json.dumps(clean))
+    old["format"] = "livingproof-evaluator-result/1.4.0"
+    old["evaluator"]["kind"] = "integrity"
+    assert consumer_accepts(old) is False
+    assert schema_errors(result_schema(), old)
 
 
 def test_design_note_opens_with_the_growth_principle() -> None:

@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 VERSION = "0.0.0"
-RESULT_FORMAT = "livingproof-evaluator-result/1.3.0"
+RESULT_FORMAT = "livingproof-evaluator-result/2.0.0"
 LABEL = "Demo data from mock evaluators."
 ICON = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
@@ -61,7 +61,6 @@ def result(name: str, manifest: Path, started: datetime) -> dict:
         "evaluator": {
             "id": f"mock-evaluator-{name}",
             "version": VERSION,
-            "kind": "advisory",
             "execution": "deterministic",
             "display_name": title,
             "publisher": "Living Proof Labs (mock)",
