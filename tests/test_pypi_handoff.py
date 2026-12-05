@@ -2,6 +2,7 @@
 """Read-only fixtures for the Evaluator PyPI handoff; no GitHub or PyPI writes."""
 
 import hashlib
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -35,9 +36,10 @@ def original():
         **common,
     }
     jobs = {
-        "total_count": 3,
+        "total_count": 4,
         "jobs": [
             {"name": p.GATE, **common, **identity},
+            {"name": p.RELEASE_JOB, **common, **identity},
             {"name": p.PUBLISH_JOB, **common, **identity, "steps": [step]},
             {
                 "name": p.BUILD_JOB,
@@ -95,7 +97,9 @@ def test_authenticates_only_exact_original_attempt():
         ("actions/runs/22/attempts/3", "head_repository", {"full_name": p.REPO, "id": 43}),
         ("actions/runs/22/attempts/3", "run_attempt", 4),
         ("actions/runs/22/attempts/3", "conclusion", "cancelled"),
-        ("actions/runs/22/attempts/3/jobs?per_page=100", "total_count", 4),
+        ("actions/runs/22/attempts/3/jobs?per_page=100", "total_count", 5),
+        ("actions/runs/22/attempts/3", "conclusion", "skipped"),
+        ("actions/runs/22/attempts/3", "status", "in_progress"),
         ("releases/tags/v1.2.3", "published_at", "2026-12-02T10:00:03Z"),
         ("releases/tags/v1.2.3", "immutable", False),
         ("releases/tags/v1.2.3", "prerelease", True),
@@ -114,15 +118,84 @@ def test_refuses_crossed_or_absent_proof(path, key, value):
         p.authenticate("33", "v1.2.3", SHA, REPO_ID, api, git_response)
 
 
+JOBS = "actions/runs/22/attempts/3/jobs?per_page=100"
+
+
+def guard_refused_run():
+    """The run the issue describes: release and publish succeeded, the docs deploy guard refused."""
+    responses, api = original()
+    responses["actions/runs/22/attempts/3"]["conclusion"] = "failure"
+    jobs = responses[JOBS]
+    jobs["jobs"].append(
+        {
+            "name": "deploy-manual / deploy",
+            "status": "completed",
+            "conclusion": "failure",
+            "run_id": 22,
+            "run_attempt": 3,
+            "head_sha": SHA,
+        }
+    )
+    jobs["total_count"] = len(jobs["jobs"])
+    return responses, api
+
+
+def test_failed_verify_run_whose_release_jobs_succeeded_still_hands_off():
+    responses, api = guard_refused_run()
+    release = responses["releases/tags/v1.2.3"]
+    assert p.verified_release(RUN, ATTEMPT, SHA, REPO_ID, api, git_response) == release
+    assert p.authenticate("33", "v1.2.3", SHA, REPO_ID, api, git_response) == release
+
+
+@pytest.mark.parametrize("name", p.REQUIRED_JOBS)
+@pytest.mark.parametrize("conclusion", ["failure", "skipped", "cancelled"])
+def test_failed_run_is_refused_when_a_required_job_did_not_succeed(name, conclusion):
+    responses, api = guard_refused_run()
+    job = next(job for job in responses[JOBS]["jobs"] if job["name"] == name)
+    job["conclusion"] = conclusion
+    if name == p.PUBLISH_JOB and conclusion == "skipped":
+        assert p.verified_release(RUN, ATTEMPT, SHA, REPO_ID, api, git_response) is None
+        return
+    with pytest.raises(ValueError, match="did not succeed"):
+        p.verified_release(RUN, ATTEMPT, SHA, REPO_ID, api, git_response)
+    with pytest.raises(ValueError, match="did not succeed"):
+        p.authenticate("33", "v1.2.3", SHA, REPO_ID, api, git_response)
+
+
+@pytest.mark.parametrize("change", ["missing", "repeated", "other-attempt", "other-commit"])
+def test_failed_run_is_refused_unless_the_release_job_ran_once_in_the_exact_attempt(change):
+    responses, api = guard_refused_run()
+    jobs = responses[JOBS]
+    job = next(job for job in jobs["jobs"] if job["name"] == p.RELEASE_JOB)
+    if change == "missing":
+        jobs["jobs"].remove(job)
+    elif change == "repeated":
+        jobs["jobs"].append(dict(job))
+    elif change == "other-attempt":
+        job["run_attempt"] = 2
+    else:
+        job["head_sha"] = "2" * 40
+    jobs["total_count"] = len(jobs["jobs"])
+    with pytest.raises(ValueError):
+        p.authenticate("33", "v1.2.3", SHA, REPO_ID, api, git_response)
+
+
+def test_failed_run_without_a_release_still_dispatches_nothing():
+    responses, api = guard_refused_run()
+    publisher = next(job for job in responses[JOBS]["jobs"] if job["name"] == p.PUBLISH_JOB)
+    publisher["conclusion"] = "skipped"
+    assert p.verified_release(RUN, ATTEMPT, SHA, REPO_ID, api, git_response) is None
+
+
 def test_skipped_writer_does_not_dispatch():
     responses, api = original()
-    responses["actions/runs/22/attempts/3/jobs?per_page=100"]["jobs"][1]["conclusion"] = "skipped"
+    responses["actions/runs/22/attempts/3/jobs?per_page=100"]["jobs"][2]["conclusion"] = "skipped"
     assert p.verified_release(RUN, ATTEMPT, SHA, REPO_ID, api, git_response) is None
 
 
 def test_refuses_cross_attempt_publisher_and_nonpublication_step():
     responses, api = original()
-    writer = responses["actions/runs/22/attempts/3/jobs?per_page=100"]["jobs"][1]
+    writer = responses["actions/runs/22/attempts/3/jobs?per_page=100"]["jobs"][2]
     writer["run_attempt"] = 2
     with pytest.raises(ValueError, match="publisher attempt"):
         p.authenticate("33", "v1.2.3", SHA, REPO_ID, api, git_response)
@@ -134,7 +207,7 @@ def test_refuses_cross_attempt_publisher_and_nonpublication_step():
 
 def test_refuses_prior_attempt_build_even_if_publisher_succeeds():
     responses, api = original()
-    builder = responses["actions/runs/22/attempts/3/jobs?per_page=100"]["jobs"][2]
+    builder = responses["actions/runs/22/attempts/3/jobs?per_page=100"]["jobs"][3]
     builder["run_attempt"] = 2
     with pytest.raises(ValueError, match="tagged distribution build"):
         p.authenticate("33", "v1.2.3", SHA, REPO_ID, api, git_response)
@@ -207,3 +280,26 @@ def test_stages_or_refuses_actual_tagged_archives(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="Wheel differs from exact tagged source"):
         p.stage(different, downloads, tmp_path / "refusal", version, record(downloads))
     assert not (tmp_path / "refusal").exists()
+
+
+class TestRelayWorkflow:
+    """Flagged: text checks of dispatch-pypi.yml.
+
+    GitHub evaluates the relay's `if` and the action's inputs, so no local run can exercise them.
+    Each ties the workflow to the Python rule above, so one cannot be changed without the other.
+    """
+
+    TEXT = (Path(__file__).resolve().parents[1] / p.RELAY).read_text()
+
+    def test_relay_requires_the_jobs_the_receiver_checks(self):
+        found = re.search(r"^\s+required-jobs:\s*(.+?)\s*$", self.TEXT, re.MULTILINE)
+        assert found, "the dispatch step must pass required-jobs"
+        assert tuple(name.strip() for name in found[1].split(",")) == p.REQUIRED_JOBS
+
+    def test_relay_admits_failed_verify_runs_but_not_cancelled_or_skipped(self):
+        condition = re.search(
+            r"^  identify:\n    if: >-\n((?:      .*\n)+)", self.TEXT, re.MULTILINE
+        )
+        assert condition
+        found = set(re.findall(r"workflow_run\.conclusion == '(\w+)'", condition[1]))
+        assert found == p.VERIFY_CONCLUSIONS
