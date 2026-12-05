@@ -32,7 +32,7 @@ VOCABULARY = {
 def integrity_examples():
     for example in example_dirs():
         result = load_json(example / "result.json")
-        if result["evaluator"]["kind"] == "integrity":
+        if "integrity" in result:
             yield example, load_json(example / "request.json")["integrity"], result["integrity"]
 
 

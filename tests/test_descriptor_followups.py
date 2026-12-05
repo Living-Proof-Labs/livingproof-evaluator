@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Issue 16 follow-ups: the cases checked by hand in Vera's review of PR 19.
 
-Each new rule applies to a result at format 1.1 or a later 1.minor and leaves a
-1.0 result on its 1.0 checks. Plain text means at least one character that is
+Each rule applies to every result, with or without a descriptor. Plain text means at least one character that is
 neither whitespace nor a Unicode format character (category Cf).
 """
 
@@ -67,7 +66,7 @@ def _icon(body: str) -> str:
 
 def _later(*, title: bool = True, icon: bool = True, descriptor: bool = True) -> dict:
     document = load_json(EXAMPLES / "descriptor" / "scenario-with-icon" / "result.json")
-    assert document["format"] == "livingproof-evaluator-result/1.1.0"
+    assert document["format"] == "livingproof-evaluator-result/2.0.0"
     if not descriptor:
         document.pop("descriptor")
         return document
@@ -75,13 +74,6 @@ def _later(*, title: bool = True, icon: bool = True, descriptor: bool = True) ->
         document["descriptor"].pop("title")
     if not icon:
         document["descriptor"].pop("icon")
-    return document
-
-
-def _legacy(kind: str) -> dict:
-    name = {"scenario": "scenario/graded", "integrity": "integrity/clean"}[kind]
-    document = load_json(EXAMPLES / name / "result.json")
-    assert document["format"] == "livingproof-evaluator-result/1.0.0"
     return document
 
 
@@ -104,7 +96,7 @@ def test_omitted_title_accepts_plain_names(field: str, label: str) -> None:
 
 def test_plain_text_rule_applies_to_a_later_minor_format() -> None:
     document = _later(title=False)
-    document["format"] = "livingproof-evaluator-result/1.7.3"
+    document["format"] = "livingproof-evaluator-result/2.7.3"
     document["evaluator"]["publisher"] = "<b>x</b>"
     assert any(error.startswith("evaluator/publisher:") for error in validate_document(document))
 
@@ -135,20 +127,6 @@ def test_format_characters_beside_visible_text_stay_plain(label: str) -> None:
     document["descriptor"]["purpose"] = STILL_PLAIN[label]
     document["descriptor"]["findings"][0]["text"] = STILL_PLAIN[label]
     assert validate_document(document) == []
-
-
-@pytest.mark.parametrize("kind", ["scenario", "integrity"])
-def test_a_1_0_result_keeps_exactly_the_1_0_checks(kind: str) -> None:
-    """Values the 1.1 rules reject still validate on 1.0, as they did before PR 19."""
-    for value in NOT_PLAIN.values():
-        for field in ("display_name", "publisher"):
-            document = _legacy(kind)
-            document["evaluator"][field] = value
-            assert validate_document(document) == [], (field, value)
-    for body in DISALLOWED_ICONS.values():
-        document = _legacy(kind)
-        document["evaluator"]["icon"] = _icon(body)
-        assert validate_document(document) == [], body
 
 
 # JSON Schema 2020-12 patterns are ECMA-262 regular expressions. These escapes and

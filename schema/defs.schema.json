@@ -25,12 +25,12 @@
       "type": "string",
       "minLength": 1,
       "pattern": "^<svg[\\s\\S]*</svg>$",
-      "description": "An SVG document owned by the publisher. This 1.0 check only requires an svg element. The strict subset applies to descriptor.icon, and to evaluator.icon on a 1.1 or later result when descriptor.icon is omitted. Contract examples use a placeholder mark. See docs/evaluator-descriptor.md."
+      "description": "An SVG document owned by the publisher. This check only requires an svg element. The strict subset applies to descriptor.icon, and to evaluator.icon on a result when descriptor.icon is omitted. Contract examples use a placeholder mark. See docs/evaluator-descriptor.md."
     },
     "evaluator": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "version", "kind", "execution", "display_name", "publisher", "icon"],
+      "required": ["id", "version", "execution", "display_name", "publisher", "icon"],
       "properties": {
         "id": {
           "$ref": "#/$defs/slug",
@@ -40,10 +40,6 @@
           "$ref": "#/$defs/semver",
           "description": "Version of the evaluator that produced, or is asked to produce, this document."
         },
-        "kind": {
-          "enum": ["scenario", "integrity", "advisory"],
-          "description": "Selects the payload. scenario grades one trial's steps and produces robot results. integrity judges whether the run and the test system can be trusted and produces a test-system status and findings. advisory never grades and produces no robot result or test-system status."
-        },
         "execution": {
           "enum": ["deterministic", "agentic"],
           "description": "Whether the evaluator follows a fixed procedure or an agentic one. capability-verifier records the same idea on an assessor as type agent. This contract uses the word agentic and does not accept agent in this field."
@@ -51,12 +47,12 @@
         "display_name": {
           "type": "string",
           "minLength": 1,
-          "description": "The evaluator's name. A 1.1 descriptor title, when present, is this same string. When that title is omitted on a 1.1 or later result, this value must match the descriptor plain-text pattern. Consumers show it as written and do not append the word evaluator."
+          "description": "The evaluator's name. A descriptor title, when present, is this same string. When that title is omitted, this value must match the descriptor plain-text pattern. Consumers show it as written and do not append the word evaluator."
         },
         "publisher": {
           "type": "string",
           "minLength": 1,
-          "description": "Who publishes the evaluator. On a 1.1 or later result, when descriptor.title is omitted, this value must match the descriptor plain-text pattern."
+          "description": "Who publishes the evaluator. When descriptor.title is omitted, this value must match the descriptor plain-text pattern."
         },
         "icon": {"$ref": "#/$defs/svg"}
       }
@@ -80,7 +76,7 @@
     "step_details": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Optional numbers behind a per-step verdict: the measured value, the limit it was graded against, how far the observed value is from that limit, and their unit. The field is generic: any evaluator kind that reports per-step results can use it. A step may omit this object. When it is present, all four fields are required.",
+      "description": "Optional numbers behind a per-step verdict: the measured value, the limit it was graded against, how far the observed value is from that limit, and their unit. The field is generic: any evaluator that reports per-step results can use it. A step may omit this object. When it is present, all four fields are required.",
       "required": ["observed", "threshold", "margin", "unit"],
       "properties": {
         "observed": {"type": "number", "description": "The measured value."},

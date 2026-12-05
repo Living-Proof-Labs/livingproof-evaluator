@@ -80,7 +80,7 @@ def test_no_media_is_not_applicable_and_not_an_error() -> None:
     assert "percentage" not in check
     assert check["findings"] == []
     matches_rules(check, recording(request["integrity"], "1.0.0"))
-    assert result["integrity"]["run"]["test_system_status"] == "COMPLETED"
+    assert result["integrity"]["run"]["test_system_status"] == "INCONCLUSIVE"
 
 
 def test_a_doctored_clean_fixture_is_caught_per_category() -> None:

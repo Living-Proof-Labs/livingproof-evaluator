@@ -37,7 +37,7 @@
         "reason": {"enum": ["unknown_step", "unbound_observable", "missing_threshold"]},
         "details": {
           "$ref": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/defs.schema.json#/$defs/step_details",
-          "description": "Optional numbers behind this verdict. Any evaluator kind that reports per-step results may use this field."
+          "description": "Optional numbers behind this verdict. Any evaluator that reports per-step results may use this field."
         },
         "test_system_status": false,
         "success": false,

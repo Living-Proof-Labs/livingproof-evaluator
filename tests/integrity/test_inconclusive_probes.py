@@ -20,9 +20,8 @@ INCONCLUSIVE = {
 COMPLETED = {"test_system_status": "COMPLETED", "success": True, "percentage": 100}
 
 
-def _doc(base: dict, minor: int, run_edit: dict, drop: tuple[str, ...] = ()) -> dict:
+def _doc(base: dict, run_edit: dict, drop: tuple[str, ...] = ()) -> dict:
     document = copy.deepcopy(base)
-    document["format"] = f"livingproof-evaluator-result/1.{minor}.0"
     run = document["integrity"]["run"]
     for key in drop:
         run.pop(key, None)
@@ -32,7 +31,6 @@ def _doc(base: dict, minor: int, run_edit: dict, drop: tuple[str, ...] = ()) -> 
 
 def _mixed() -> dict:
     document = copy.deepcopy(CLEAN)
-    document["format"] = "livingproof-evaluator-result/1.2.0"
     not_applicable = copy.deepcopy(NA["integrity"]["checks"][0])
     checks = document["integrity"]["checks"]
     document["integrity"]["checks"] = [c for c in checks if c["id"] != not_applicable["id"]]
@@ -45,37 +43,31 @@ def _valid(document: dict) -> bool:
 
 
 @pytest.mark.parametrize(
-    ("minor", "edit", "drop", "expected"),
+    ("edit", "drop", "expected"),
     [
-        (2, {}, (), True),
-        (2, {"percentage": 100}, (), False),
-        (2, {"success": True}, (), False),
-        (2, {}, ("conclusion",), False),
-        (2, {**COMPLETED}, ("conclusion",), False),
-        (2, {"test_system_status": "ERROR", "success": False, "percentage": 0}, (), False),
-        (1, {}, (), False),
-        (1, {"percentage": 100}, (), False),
-        (0, {}, (), False),
-        (0, {"percentage": 100}, (), False),
-        (1, {**COMPLETED}, ("conclusion",), True),
-        (0, {**COMPLETED}, ("conclusion",), True),
+        ({}, (), True),
+        ({"percentage": 100}, (), False),
+        ({"success": True}, (), False),
+        ({}, ("conclusion",), False),
+        ({**COMPLETED}, ("conclusion",), False),
+        ({"test_system_status": "ERROR", "success": False, "percentage": 0}, (), False),
     ],
 )
-def test_all_not_applicable_probe_matrix(minor, edit, drop, expected) -> None:
-    assert _valid(_doc(NA, minor, edit, drop)) is expected
+def test_all_not_applicable_probe_matrix(edit, drop, expected) -> None:
+    assert _valid(_doc(NA, edit, drop)) is expected
 
 
-def test_mixed_run_reads_as_before_at_1_2_0() -> None:
+def test_mixed_run_reads_as_before() -> None:
     assert _valid(_mixed())
 
 
-def test_empty_checks_are_refused_at_1_2_0() -> None:
+def test_empty_checks_are_refused() -> None:
     document = copy.deepcopy(NA)
     document["integrity"]["checks"] = []
     assert not _valid(document)
 
 
-def test_a_run_with_an_applicable_check_cannot_be_inconclusive_at_1_2_0() -> None:
-    for base in (_mixed(), _doc(CLEAN, 2, {}, ())):
-        document = _doc(base, 2, INCONCLUSIVE, ("percentage",))
+def test_a_run_with_an_applicable_check_cannot_be_inconclusive() -> None:
+    for base in (_mixed(), _doc(CLEAN, {}, ())):
+        document = _doc(base, INCONCLUSIVE, ("percentage",))
         assert not _valid(document)

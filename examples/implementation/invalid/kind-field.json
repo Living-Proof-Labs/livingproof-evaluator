@@ -1,16 +1,16 @@
 {
-  "format": "livingproof-evaluator-implementation/1",
-  "id": "recorded-observation",
-  "kind": "advisory",
+  "format": "livingproof-evaluator-implementation/2",
+  "id": "livingproof-run-integrity",
+  "kind": "integrity",
   "grading": "none",
   "package": {
-    "name": "recorded-observation"
+    "name": "livingproof-evaluator-run"
   },
   "runtime": {
     "python": "3.12"
   },
   "entrypoint": {
-    "module": "recorded_observation"
+    "module": "livingproof_evaluator_run"
   },
   "arguments": [
     "{evidence_manifest}",
@@ -28,5 +28,5 @@
     "0": "result",
     "2": "refused"
   },
-  "result": "livingproof-evaluator-result/1.2.0"
+  "result": "livingproof-evaluator-result/2.0.0"
 }

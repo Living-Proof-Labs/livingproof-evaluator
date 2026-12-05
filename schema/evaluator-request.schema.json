@@ -1,16 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/evaluator-request.schema.json",
-  "title": "livingproof-evaluator-request/1.0.0",
-  "description": "Shared request envelope for a scenario evaluator and an integrity evaluator. kind selects one payload. The other payload is rejected. kind advisory is not a request. A request does not carry a descriptor. The descriptor is result output.",
+  "title": "livingproof-evaluator-request/2.0.0",
+  "description": "Shared request envelope. A request carries the payload its evaluator needs, scenario or integrity, chosen by which one is present. It carries at most one, and a request with both is rejected. The envelope names no evaluator kind: the evaluator object has no kind field, and one is rejected. A request does not carry a descriptor. The descriptor is result output.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "evaluator", "inputs", "timestamps"],
   "properties": {
     "format": {
       "type": "string",
-      "pattern": "^livingproof-evaluator-request/1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
-      "description": "Major 1. A 1.0 consumer accepts any 1.minor document, ignores unknown kinds and unknown fields, and still validates the fields it knows. See docs/run-integrity.md."
+      "pattern": "^livingproof-evaluator-request/2\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?!\\n)$",
+      "description": "Major 2. A 2.0 consumer accepts any 2.minor document, ignores unknown fields, and still validates the fields it knows. A 1.x request, which carries evaluator.kind, is a different major and is refused. See docs/run-integrity.md."
     },
     "evaluator": {
       "$ref": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/defs.schema.json#/$defs/evaluator"
@@ -39,41 +39,7 @@
   },
   "allOf": [
     {
-      "if": {
-        "properties": {
-          "evaluator": {
-            "properties": {"kind": {"const": "integrity"}},
-            "required": ["kind"]
-          }
-        },
-        "required": ["evaluator"]
-      },
-      "then": {
-        "required": ["integrity"],
-        "properties": {"scenario": false}
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "evaluator": {
-            "properties": {"kind": {"const": "scenario"}},
-            "required": ["kind"]
-          }
-        },
-        "required": ["evaluator"]
-      },
-      "then": {
-        "required": ["scenario"],
-        "properties": {"integrity": false}
-      }
-    },
-    {
-      "properties": {
-        "evaluator": {
-          "properties": {"kind": {"enum": ["scenario", "integrity"]}}
-        }
-      }
+      "not": {"required": ["scenario", "integrity"]}
     }
   ]
 }
