@@ -25,7 +25,7 @@ jobs:
     # The released shared Living Proof development image supplies Python, uv, Node and Task. Npm comes from setup-node below.
     # Root owns the files it writes to the runner's workspace, and every step runs in the image.
     container:
-      image: ghcr.io/living-proof-labs/livingproof:2.7.2-development@sha256:49460f8d1e62cbbd44beb3fc05b40e66dff47dff12f82422b035b2daae0b94e7
+      image: ghcr.io/living-proof-labs/livingproof:2.8.0-development@sha256:7ee263cdde6e7152d02d6d4ef5d9c7e5df2014ed2ff15e0cc5cff2fc7e8fc47a
       options: --user root
     timeout-minutes: 10
     permissions:
@@ -116,7 +116,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@b472c6b7193056ac1262cc5eccbe6b0f43961d9b # v9.20.0
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@f5b701c5d4dcad7c51f48bc8b4e5544e04a5b7d0 # v9.21.0
   demo-run:
     name: Demo run with mock evaluators
     # Demo data from mock evaluators (#98): one Unitree G1 stock MuJoCo hallway trial,
