@@ -11,5 +11,14 @@
     "pip-compile",
     "custom.regex",
     "pep621"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The demo lock's reporter release: tag and its commit (issue 164).",
+      "managerFilePatterns": ["/^demo/verifications/[^/]+\\.lock\\.json$/"],
+      "matchStrings": ["\"repository\": \"(?<depName>Living-Proof-Labs/livingproof-capability-report)\",\\s*\"tag\": \"(?<currentValue>v\\d+\\.\\d+\\.\\d+)\",\\s*\"commit\": \"(?<currentDigest>[0-9a-f]{40})\""],
+      "datasourceTemplate": "github-tags"
+    }
   ]
 }
