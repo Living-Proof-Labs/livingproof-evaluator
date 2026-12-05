@@ -22,6 +22,13 @@ PUBLISHER = ".github/workflows/release.yml"
 BUILD_JOB = "release / package"
 BUILD_STEP = "Build and verify the exact tagged evaluator distributions"
 PUBLISH_JOB = "release / publish"
+# The jobs that built and published the release, named exactly as GitHub reports them. The relay
+# passes the same list to the shared dispatch-pypi action as `required-jobs`. A Verify run that
+# failed elsewhere (the docs deploy guard refusing a stale main) still hands off when these
+# succeeded in the exact attempt.
+RELEASE_JOB = "release / release / release"
+REQUIRED_JOBS = (RELEASE_JOB, PUBLISH_JOB)
+VERIFY_CONCLUSIONS = {"success", "failure"}
 PUBLISH_STEP = "Attach assets, publish draft release, and verify public downloads"
 GATE = "Repository verification gate"
 ID = re.compile(r"[1-9][0-9]{0,19}")
@@ -89,8 +96,12 @@ def verified_release(run_id, attempt, sha, repo_id, request=api, command=git):
     run = request(path)
     same_run(run, run_id, repo_id, VERIFY, "push")
     require(
-        str(run.get("run_attempt")) == attempt and run.get("head_sha") == sha and done(run),
-        "Exact protected-main Verify attempt must have succeeded",
+        str(run.get("run_attempt")) == attempt
+        and run.get("head_sha") == sha
+        and run.get("status") == "completed"
+        and run.get("conclusion") in VERIFY_CONCLUSIONS,
+        "Exact protected-main Verify attempt must have succeeded or failed, not been "
+        "cancelled or skipped",
     )
     result = request(f"{path}/jobs?per_page=100")
     jobs = result["jobs"]
@@ -102,6 +113,12 @@ def verified_release(run_id, attempt, sha, repo_id, request=api, command=git):
     if writer.get("status") == "completed" and writer.get("conclusion") == "skipped":
         return None
     require(done(writer), "GitHub publisher did not succeed")
+    for name in REQUIRED_JOBS:
+        job = one(jobs, name)
+        require(
+            done(job) and in_attempt(job, run_id, attempt, sha),
+            f"Required job {name} did not succeed in the exact Verify attempt",
+        )
     builder = one(jobs, BUILD_JOB)
     require(
         done(builder)
