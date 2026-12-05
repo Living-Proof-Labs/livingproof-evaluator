@@ -113,8 +113,8 @@ dev = [
 [package.metadata.requires-dev]
 dev = [
     { name = "defusedxml", specifier = ">=0.7.1" },
-    { name = "hatch-vcs", specifier = "==0.5.0" },
-    { name = "hatchling", specifier = "==1.33.0" },
+    { name = "hatch-vcs", specifier = ">=0.5.0" },
+    { name = "hatchling", specifier = ">=1.33.0" },
     { name = "jsonschema", specifier = ">=4.23.0" },
     { name = "pytest", specifier = ">=8.3.4" },
     { name = "ruff", specifier = ">=0.8.4" },
