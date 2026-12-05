@@ -110,7 +110,7 @@ def test_release_workflow_pins_guidelines_commit_with_tag_comment() -> None:
     assert set(sha) != {"0"}
     assert f"semantic-release-candidate.yml@{sha} # {tag}" in _job(_text(VERIFY), "version")
 
-    preset = re.search(r"renovate-preset#(v\d+\.\d+\.\d+)\"", _text(RENOVATE))
+    preset = re.search(r"renovate-batching/roots#(v\d+\.\d+\.\d+)\"", _text(RENOVATE))
     assert preset is not None
     assert preset.group(1) == tag
 
