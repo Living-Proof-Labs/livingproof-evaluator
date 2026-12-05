@@ -88,7 +88,7 @@ jobs:
           path: artifacts/demo-runs
       - name: Build the demo reports site with the released Reports Action
         if: inputs.demo-reports-artifact != ''
-        uses: Living-Proof-Labs/verification-reports-action/site@d3fee55f1690861c5f66077956cff5d473b2c011 # v5.0.0
+        uses: Living-Proof-Labs/verification-reports-action/site@0975489904653e381a83305aafebaa12d45ce6a3 # v6.2.3
         with:
           runs-dir: artifacts/demo-runs
           output-dir: artifacts/manual/html/demo-reports
