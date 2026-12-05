@@ -1,9 +1,8 @@
 {
-  "format": "livingproof-evaluator-request/1.0.0",
+  "format": "livingproof-evaluator-request/2.0.0",
   "evaluator": {
     "id": "livingproof-scenario",
     "version": "1.0.0",
-    "kind": "scenario",
     "execution": "deterministic",
     "display_name": "Scenario",
     "publisher": "Living Proof Labs",
