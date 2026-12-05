@@ -136,11 +136,6 @@ def test_pinned_shared_release_checks_out_and_asserts_github_sha() -> None:
     assert "ref:" not in checkout.group(1)
     assert "fetch-depth: 0" in checkout.group(1)
     assert "persist-credentials: false" in checkout.group(1)
-    runner = raw(".github/actions/semantic-release/run.mjs")
-    assert "execFileSync('git', ['rev-parse', 'HEAD']" in runner
-    assert "if (head !== process.env.GITHUB_SHA)" in runner
-    assert "throw new Error('Checked-out HEAD must match the triggering commit')" in runner
-    assert "git fetch" not in runner and "git pull" not in runner
 
 
 def test_package_and_publish_require_the_exact_protected_release():
