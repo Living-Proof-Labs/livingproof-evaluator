@@ -80,10 +80,17 @@ def test_a_request_with_both_payloads_is_refused() -> None:
 )
 def test_a_result_carries_at_most_one_payload(first: str, second: str) -> None:
     document = result(first)
-    document[second] = result(second)[second]
     if "descriptor" not in document:
-        document["descriptor"] = result("advisory")["descriptor"]
-    assert validate_document(document) != []
+        # A descriptor that matches this result, so only the second payload can refuse it.
+        descriptor = copy.deepcopy(result("advisory")["descriptor"])
+        descriptor["title"] = document["evaluator"]["display_name"]
+        descriptor["version"] = document["evaluator"]["version"]
+        document["descriptor"] = descriptor
+    assert validate_document(document) == []
+    document[second] = result(second)[second]
+    errors = validate_document(document)
+    assert errors != []
+    assert all(error.startswith("<root>") for error in errors)
 
 
 def test_a_result_with_no_payload_needs_a_descriptor() -> None:
