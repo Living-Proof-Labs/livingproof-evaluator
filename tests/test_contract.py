@@ -79,6 +79,22 @@ def test_shared_schemas_reference_no_evaluator_specific_schema() -> None:
             assert target in shared, f"{path.name}: {ref}"
 
 
+def test_every_shared_def_is_used_by_a_shared_schema() -> None:
+    """defs.schema.json holds only defs the shared schemas use, so no evaluator-specific def
+    such as the scenario step_details lingers there (#189)."""
+    defs_id = CONTRACT_IDS + "defs.schema.json"
+    defs = load_json(SCHEMA_ROOT / "defs.schema.json")
+    used = set()
+    for path in SCHEMA_ROOT.glob("*.schema.json"):
+        schema = load_json(path)
+        for ref in refs(schema):
+            target, _, pointer = urljoin(schema["$id"], ref).partition("#")
+            if target == defs_id and pointer.startswith("/$defs/"):
+                used.add(pointer.removeprefix("/$defs/").split("/", 1)[0])
+    assert "step_details" not in defs["$defs"]
+    assert set(defs["$defs"]) == used
+
+
 @pytest.mark.parametrize("payload", PAYLOADS)
 def test_the_envelope_accepts_any_payload_object(payload: str) -> None:
     """The envelope checks only that a payload is an object. Its evaluator validates the rest."""
