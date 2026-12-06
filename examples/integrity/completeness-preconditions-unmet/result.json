@@ -1,9 +1,8 @@
 {
-  "format": "livingproof-evaluator-result/1.0.0",
+  "format": "livingproof-evaluator-result/2.0.0",
   "evaluator": {
     "id": "livingproof-run-integrity",
     "version": "1.0.0",
-    "kind": "integrity",
     "execution": "deterministic",
     "display_name": "Run Integrity",
     "publisher": "Living Proof Labs",
@@ -38,9 +37,9 @@
   "integrity": {
     "run": {
       "id": "example-completeness-preconditions-unmet",
-      "test_system_status": "COMPLETED",
-      "success": true,
-      "percentage": 100
+      "test_system_status": "INCONCLUSIVE",
+      "conclusion": "INCONCLUSIVE",
+      "success": false
     },
     "trials": [
       {

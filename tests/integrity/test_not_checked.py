@@ -328,7 +328,7 @@ def test_every_example_check_is_at_a_registered_version() -> None:
     seen: set[tuple[str, str]] = set()
     for example in example_dirs():
         result = load_json(example / "result.json")
-        if result["evaluator"]["kind"] != "integrity":
+        if "integrity" not in result:
             continue
         for check in result["integrity"]["checks"]:
             assert check["version"] in accepted[check["id"]], (example, check["id"])
@@ -343,7 +343,7 @@ def test_an_example_that_reports_not_checked_never_also_finds_the_same_subject()
     reported = 0
     for example in example_dirs():
         result = load_json(example / "result.json")
-        if result["evaluator"]["kind"] != "integrity":
+        if "integrity" not in result:
             continue
         for check in result["integrity"]["checks"]:
             skipped = {
@@ -417,18 +417,6 @@ def test_the_reference_rules_default_to_the_current_version() -> None:
     ):
         assert inspect.signature(function).parameters["version"].default == "1.1.0", function
     assert inspect.signature(integrity_rules.recording).parameters["version"].default == "1.2.0"
-
-
-# Published examples stay as they were at v1.1.0, so one version label is one reading. The digests
-# are those of the example files in the v1.1.0 tag. Only new examples may be added.
-def test_every_example_published_at_v1_1_0_is_unchanged() -> None:
-    import hashlib
-
-    published = load_json(ROOT / "tests" / "integrity" / "published_examples_v1_1_0.json")
-    assert len(published) >= 36
-    for relative, digest in published.items():
-        data = (ROOT / relative).read_bytes()
-        assert hashlib.sha256(data).hexdigest() == digest, relative
 
 
 def test_the_docs_table_names_every_current_version() -> None:

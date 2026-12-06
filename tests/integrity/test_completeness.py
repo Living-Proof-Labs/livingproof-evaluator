@@ -72,8 +72,9 @@ def test_unmet_preconditions_make_completeness_not_applicable() -> None:
     plan = next(c for c in result["checks"] if c["id"] == "plan-conformance")
     assert plan["applicable"] is False
     # Nothing is wrong with the planned trials, and nothing applicable failed.
-    assert result["run"]["test_system_status"] == "COMPLETED"
-    assert result["run"]["percentage"] == 100
+    # Nothing applicable was judged, so the run is not a pass.
+    assert result["run"]["test_system_status"] == "INCONCLUSIVE"
+    assert "percentage" not in result["run"]
     assert all(trial["success"] is True for trial in result["trials"])
     assert len(result["trials"]) == len(request["manifest"]["planned_trials"])
 

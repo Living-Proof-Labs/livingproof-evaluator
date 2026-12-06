@@ -9,6 +9,8 @@ import sys
 import textwrap
 from pathlib import Path
 
+import pytest
+
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/verify.yml"
 GATE_NEEDS = ["verify", "version", "demo-run", "manual"]
 # Jobs that deliberately sit outside the gate: they run only after a merge to main.
@@ -42,6 +44,9 @@ def test_gate_always_runs_and_has_the_required_name():
     assert "toJSON(needs)" in gate
 
 
+@pytest.mark.skip(
+    reason="Demo jobs are off until #182: https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/182"
+)
 def test_gate_needs_every_verification_job():
     text = _text()
     gate = _gate_block(text)

@@ -1,16 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/evaluator-result.schema.json",
-  "title": "livingproof-evaluator-result/1.4.0",
-  "description": "Shared result envelope. A scenario result carries step verdicts. An integrity result carries test-system status, success, percentage, and findings. An integrity result cannot include the scenario payload, and neither payload can include advisory. Format 1.1.0 may add an optional descriptor. A 1.0 format must not include one. Format 1.2.0 reads a run with no applicable check as INCONCLUSIVE with no percentage; before 1.2.0 that run reads COMPLETED and 100, and the INCONCLUSIVE status is not allowed. Format 1.3.0 adds an advisory payload. advisory never grades and produces no robot result or test-system status. An advisory result requires a descriptor whose tier is observation, and it cannot include scenario or integrity. Format 1.4.0 adds an optional per-step details object with observed, threshold, margin, and unit. The field is generic: any evaluator kind that reports per-step results can use it. A step may omit it. Documents that already validated as 1.0.0, 1.1.0, 1.2.0, or 1.3.0 still validate. A 1.2 reader that projects known fields ignores the unknown kind. A 1.2 consumer that validates against the v1.9.1 schema refuses the document at `evaluator/kind`. Both fail closed.",
+  "title": "livingproof-evaluator-result/2.0.0",
+  "description": "Shared result envelope. A result carries at most one payload: scenario (step verdicts), integrity (test-system status, success, percentage, and findings), or advisory (an observation that never grades and produces no robot result or test-system status). The payload that is present decides what the result contains. A result with no payload contributes only through its descriptor, and requires one. An advisory result also requires a descriptor. Whether a finding counts toward the run verdict is that finding's tier in the descriptor, for every evaluator. The evaluator object has no kind field, and a result that carries one is rejected. Each step may carry an optional details object with observed, threshold, margin, and unit. A 1.x result, which carries evaluator.kind, is a different major and is refused.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "evaluator", "inputs", "timestamps"],
   "properties": {
     "format": {
       "type": "string",
-      "pattern": "^livingproof-evaluator-result/1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
-      "description": "Major 1. Format 1.0.0 is the merged envelope. Format 1.1.0 may include descriptor. Format 1.3.0 may include advisory. Format 1.4.0 may include per-step details. A 1.0 consumer accepts any 1.minor document, drops unknown fields (including descriptor), ignores unknown kinds, and still validates the fields it knows. A 1.2 reader that projects known fields ignores the unknown kind. A 1.2 consumer that validates against the v1.9.1 schema refuses the document at `evaluator/kind`. Both fail closed. A 1.x minor version may add run statuses, and a consumer must treat any run status it does not recognise as not graded. See docs/run-integrity.md, docs/evaluator-descriptor.md, and docs/advisory.md."
+      "pattern": "^livingproof-evaluator-result/2\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?!\\n)$",
+      "description": "Major 2. A 2.0 consumer accepts any 2.minor document, drops unknown fields, and still validates the fields it knows. A 2.x minor version may add run statuses, and a consumer must treat any run status it does not recognise as not graded. See docs/run-integrity.md, docs/evaluator-descriptor.md, and docs/advisory.md."
     },
     "evaluator": {
       "$ref": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/defs.schema.json#/$defs/evaluator"
@@ -34,7 +34,7 @@
     },
     "descriptor": {
       "$ref": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/descriptor.schema.json",
-      "description": "Optional on format 1.1.0 and later 1.minor results. Forbidden on format 1.0. Display copy only. descriptor.kind does not select the payload."
+      "description": "Display copy and the evaluator's findings. Required when the result carries no payload and when it carries advisory. descriptor.kind is a display label and does not select the payload."
     },
     "scenario": {
       "$ref": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/scenario/result.schema.json"
@@ -48,180 +48,62 @@
   },
   "allOf": [
     {
-      "if": {
-        "properties": {
-          "evaluator": {
-            "properties": {"kind": {"const": "integrity"}},
-            "required": ["kind"]
-          }
-        },
-        "required": ["evaluator"]
-      },
-      "then": {
-        "required": ["integrity"],
-        "properties": {"scenario": false, "advisory": false}
-      }
+      "not": {"required": ["scenario", "integrity"]}
+    },
+    {
+      "not": {"required": ["scenario", "advisory"]}
+    },
+    {
+      "not": {"required": ["integrity", "advisory"]}
     },
     {
       "if": {
-        "properties": {
-          "evaluator": {
-            "properties": {"kind": {"const": "scenario"}},
-            "required": ["kind"]
-          }
-        },
-        "required": ["evaluator"]
-      },
-      "then": {
-        "required": ["scenario"],
-        "properties": {"integrity": false, "advisory": false}
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "format": {
-            "pattern": "^livingproof-evaluator-result/1\\.0\\.(0|[1-9][0-9]*)$"
-          }
-        },
-        "required": ["format"]
-      },
-      "then": {
-        "properties": {"descriptor": false}
-      }
-    },
-    {
-      "if": {
-        "properties": {"format": {"pattern": "^livingproof-evaluator-result/1\\.(0|1)\\.(0|[1-9][0-9]*)$"}},
-        "required": ["format"]
-      },
-      "then": {
-        "properties": {
-          "integrity": {
-            "properties": {
-              "run": {"properties": {"test_system_status": {"enum": ["COMPLETED", "ERROR"]}}}
-            }
-          }
+        "not": {
+          "anyOf": [
+            {"required": ["scenario"]},
+            {"required": ["integrity"]},
+            {"required": ["advisory"]}
+          ]
         }
       },
-      "else": {
-        "if": {
-          "properties": {
-            "integrity": {
-              "properties": {
-                "checks": {
-                  "items": {
-                    "properties": {"applicable": {"const": false}},
-                    "required": ["applicable"]
-                  }
-                }
-              },
-              "required": ["checks"]
-            }
-          },
-          "required": ["integrity"]
-        },
-        "then": {
-          "properties": {
-            "integrity": {
-              "properties": {
-                "run": {"properties": {"test_system_status": {"const": "INCONCLUSIVE"}}}
-              }
-            }
-          }
-        },
-        "else": {
-          "properties": {
-            "integrity": {
-              "properties": {
-                "run": {"properties": {"test_system_status": {"enum": ["COMPLETED", "ERROR"]}}}
-              }
-            }
-          }
-        }
-      }
+      "then": {"required": ["descriptor"]}
     },
     {
-      "if": {
-        "properties": {
-          "evaluator": {
-            "properties": {"kind": {"const": "advisory"}},
-            "required": ["kind"]
-          }
-        },
-        "required": ["evaluator"]
-      },
-      "then": {"required": ["advisory"]}
-    },
-    {
-      "if": {
-        "properties": {
-          "evaluator": {
-            "properties": {"kind": {"const": "advisory"}},
-            "required": ["kind"]
-          }
-        },
-        "required": ["evaluator"]
-      },
-      "then": {"properties": {"scenario": false}}
-    },
-    {
-      "if": {
-        "properties": {
-          "evaluator": {
-            "properties": {"kind": {"const": "advisory"}},
-            "required": ["kind"]
-          }
-        },
-        "required": ["evaluator"]
-      },
-      "then": {"properties": {"integrity": false}}
-    },
-    {
-      "if": {
-        "properties": {
-          "evaluator": {
-            "properties": {"kind": {"const": "advisory"}},
-            "required": ["kind"]
-          }
-        },
-        "required": ["evaluator"]
-      },
+      "if": {"required": ["advisory"]},
       "then": {"required": ["descriptor"]}
     },
     {
       "if": {
         "properties": {
-          "evaluator": {
-            "properties": {"kind": {"const": "advisory"}},
-            "required": ["kind"]
+          "integrity": {
+            "properties": {
+              "checks": {
+                "items": {
+                  "properties": {"applicable": {"const": false}},
+                  "required": ["applicable"]
+                }
+              }
+            },
+            "required": ["checks"]
           }
         },
-        "required": ["evaluator"]
+        "required": ["integrity"]
       },
       "then": {
         "properties": {
-          "descriptor": {
-            "properties": {"tier": {"const": "observation"}},
-            "required": ["tier"]
+          "integrity": {
+            "properties": {
+              "run": {"properties": {"test_system_status": {"const": "INCONCLUSIVE"}}}
+            }
           }
         }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "evaluator": {
-            "properties": {"kind": {"const": "advisory"}},
-            "required": ["kind"]
-          }
-        },
-        "required": ["evaluator"]
       },
-      "then": {
+      "else": {
         "properties": {
-          "format": {
-            "pattern": "^livingproof-evaluator-result/1\\.(?:[3-9]|[1-9][0-9]+)\\.(0|[1-9][0-9]*)(?!\\n)$"
+          "integrity": {
+            "properties": {
+              "run": {"properties": {"test_system_status": {"enum": ["COMPLETED", "ERROR"]}}}
+            }
           }
         }
       }

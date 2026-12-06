@@ -47,7 +47,8 @@ def test_mock_descriptor_is_a_valid_advisory_implementation(name):
     document = descriptor(name)
     assert schema_errors(load_json(SCHEMA_ROOT / "implementation.schema.json"), document) == []
     assert document["id"] == f"mock-evaluator-{name}"
-    assert (document["kind"], document["grading"]) == ("advisory", "none")
+    assert "kind" not in document
+    assert document["grading"] == "none"
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
     # The loader installs this repository's root at the descriptor's commit.
     assert document["package"]["name"] == project["project"]["name"]
@@ -134,6 +135,9 @@ def _action_pins() -> set[str]:
     return set(re.findall(rf"uses: {ACTION}/[\w./-]+@([0-9a-f]{{40}})", text))
 
 
+@pytest.mark.skip(
+    reason="Demo jobs are off until #182: https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/182"
+)
 def test_demo_run_uses_the_released_action_with_only_the_mocks():
     demo = job(VERIFY, "demo-run")
     assert re.search(rf"uses: {ACTION}/\.github/workflows/report\.yml@[0-9a-f]{{40}} # ", demo)

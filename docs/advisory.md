@@ -2,9 +2,9 @@
 
 An advisory result reports an observation. It never grades the robot. It never changes Scenario, Run Integrity, or the evidence.
 
-`evaluator.kind` selects the payload. For this kind it is `advisory`. The payload is the `advisory` object. That object cannot appear beside `scenario` or `integrity`, and those payloads cannot appear beside it.
+The `advisory` object is one of the three result payloads. A result carries at most one payload, and the one that is present decides what the result contains. The `advisory` object cannot appear beside `scenario` or `integrity`, and those payloads cannot appear beside it. The result's `evaluator` object has no kind field.
 
-Title, purpose, and version come from the existing [descriptor](evaluator-descriptor.md). On an advisory result the descriptor is required, and `tier` is `observation`. The descriptor's own `kind` stays a display label. It does not select the payload.
+Title, purpose, and version come from the existing [descriptor](evaluator-descriptor.md). A result with an `advisory` payload requires the descriptor. Its `tier` is whatever the evaluator declares, for any evaluator. A finding counts toward the run verdict only when its tier is `verdict`, so an advisory result can declare a problem in the same way as any other result. The descriptor's own `kind` is a display label. It does not select the payload.
 
 ## What the payload may contain
 
@@ -23,10 +23,8 @@ The object rejects any other key. It has no grade, no robot verdict, and no test
 
 ## Format
 
-The result format that carries this payload is minor 1.3 or any later 1.x minor, for example `livingproof-evaluator-result/1.3.0` or `livingproof-evaluator-result/1.4.0`. Documents that already validate as 1.0, 1.1, or 1.2 still validate. An advisory document does not validate when its format is `1.2.x`.
-
-A 1.2 reader that projects known fields ignores the unknown kind. A 1.2 consumer that validates against the v1.9.1 schema refuses the document at `evaluator/kind`. Both fail closed.
+The result format that carries this payload is `livingproof-evaluator-result/2.0.0` or any later 2.x minor. A 1.x result carries `evaluator.kind`, which this schema rejects, so a 1.x document does not validate as a 2.x result.
 
 ## Implementation descriptor
 
-An implementation descriptor may set `kind` to `advisory`. `grading` is `none`. `result` names minor 1.3 or any later 1.x minor, the one version that implementation writes. The implementation format stays `livingproof-evaluator-implementation/1`. An advisory descriptor still has one trial argument list, with `{media_dir}` only under its existing conditional, and it has no media run. The scenario kind is the one that grades the robot. See [implementation descriptor](implementation-descriptor.md).
+An implementation descriptor for an advisory evaluator has `grading` set to `none`, the one result version it writes in `result`, and one trial argument list that names `{result}`. It has `{media_dir}` only under its existing conditional, and no media run, because the placeholders it names decide those rules. It has no kind field. The implementation format is `livingproof-evaluator-implementation/2`. See [implementation descriptor](implementation-descriptor.md).

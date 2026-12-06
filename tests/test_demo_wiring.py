@@ -10,12 +10,17 @@ from __future__ import annotations
 import json
 import re
 
+import pytest
+
 from test_mock_evaluators import MANUAL, VERIFY, job
 from test_verification_gate import GATE_NEEDS, _run_gate
 
 REPLAY = VERIFY.parent / "replay-manual.yml"
 
 
+@pytest.mark.skip(
+    reason="Demo jobs are off until #182: https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/182"
+)
 def test_the_gate_skips_the_pull_request_demo_run_and_manual_only_outside_pull_requests():
     gate = job(VERIFY, "verification-gate")
     allowed = json.loads(re.search(r"ALLOWED_SKIPS: '([^']*)'", gate)[1])

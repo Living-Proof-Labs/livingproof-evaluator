@@ -82,8 +82,9 @@ def test_a_pins_check_with_nothing_checked_is_not_applicable() -> None:
     assert check["success"] is True
     assert "percentage" not in check and check["findings"] == []
     assert [item["subject"] for item in check["not_checked"]] == list(SUBJECTS)
-    assert result["run"]["test_system_status"] == "COMPLETED"
-    assert result["run"]["percentage"] == 100
+    # Nothing applicable was judged, so the run is not a pass.
+    assert result["run"]["test_system_status"] == "INCONCLUSIVE"
+    assert "percentage" not in result["run"]
     matches_rules(check, pins_rules(request))
 
 

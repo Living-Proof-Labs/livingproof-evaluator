@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Implementation descriptor: the file an evaluator implementation ships (issue 74).
 
+The descriptor has no evaluator kind (#105): the placeholders it writes decide the rules.
+
+
 The format name is defined once, as properties.format.const. These tests read that
 const and do not spell it themselves.
 """
@@ -21,23 +24,21 @@ GUIDE = ROOT / "docs" / "implementation-descriptor.md"
 
 INVALID_PATHS = {
     "unknown-placeholder.json": "arguments/2",
-    "scenario-grading-none.json": "grading",
-    "scenario-result.json": "arguments/1",
-    "scenario-result-media.json": "media/arguments/2",
-    "scenario-result-then.json": "arguments/1",
-    "unknown-kind-name.json": "kind",
+    "result-dir-with-result.json": ["arguments", "arguments/1"],
+    "result-dir-media-with-result.json": "media/arguments/2",
+    "result-dir-with-result-in-then.json": "arguments/1",
+    "kind-field.json": "<root>",
+    "format-1.json": "format",
     "extra-field.json": "<root>",
     "missing-exit-0.json": "exit_codes",
     "absolute-package-source.json": "package/name",
     "url-package-source.json": "package/name",
     "nested-extra-field.json": "package",
-    "result-major-2.json": "result",
-    "advisory-grading.json": "grading",
-    "advisory-result-minor.json": "result",
-    "integrity-media-run.json": "media",
-    "advisory-media-run.json": "media",
-    "integrity-thresholds.json": "arguments/1",
-    "advisory-thresholds.json": "arguments/1",
+    "result-major-1.json": "result",
+    "result-file-media-run.json": "media",
+    "result-file-thresholds.json": "arguments/1",
+    "no-result-placeholder.json": "arguments",
+    "both-result-placeholders.json": ["arguments", "arguments/2"],
 }
 
 MEDIA_RUN = (
@@ -70,7 +71,7 @@ def test_the_run_integrity_descriptor_validates() -> None:
     document = load_json(VALID)
     assert schema_errors(schema(), document) == []
     assert document["id"] == "livingproof-run-integrity"
-    assert document["kind"] == "integrity"
+    assert "kind" not in document
     assert document["grading"] == "none"
     assert document["package"] == {"name": "livingproof-evaluator-run"}
     assert document["runtime"] == {"python": "3.12"}
@@ -82,12 +83,15 @@ def test_the_run_integrity_descriptor_validates() -> None:
         "{result}",
     ]
     assert document["exit_codes"] == {"0": "result", "2": "refused"}
-    assert document["result"] == "livingproof-evaluator-result/1.2.0"
+    assert document["result"] == "livingproof-evaluator-result/2.0.0"
 
 
 @pytest.mark.parametrize("name", sorted(INVALID_PATHS))
 def test_each_invalid_example_fails_at_its_path(name: str) -> None:
-    assert paths(load_json(INVALID / name)) == [INVALID_PATHS[name]]
+    expected = INVALID_PATHS[name]
+    assert paths(load_json(INVALID / name)) == (
+        [expected] if isinstance(expected, str) else expected
+    )
 
 
 def test_examples_and_the_guide_use_the_format_const() -> None:
@@ -104,22 +108,19 @@ def test_examples_and_the_guide_use_the_format_const() -> None:
         "battery-thermal.json",
         "consumer/two-robot-graders.json",
         "invalid/absolute-package-source.json",
-        "invalid/advisory-grading.json",
-        "invalid/advisory-media-run.json",
-        "invalid/advisory-result-minor.json",
-        "invalid/advisory-thresholds.json",
+        "invalid/both-result-placeholders.json",
         "invalid/extra-field.json",
-        "invalid/integrity-media-run.json",
-        "invalid/integrity-thresholds.json",
+        "invalid/format-1.json",
+        "invalid/kind-field.json",
         "invalid/missing-exit-0.json",
         "invalid/nested-extra-field.json",
-        "invalid/result-major-2.json",
-        "invalid/scenario-grading-none.json",
-        "invalid/scenario-result-media.json",
-        "invalid/scenario-result-then.json",
-        "invalid/scenario-result.json",
-        "invalid/unknown-kind-name.json",
-        "invalid/unknown-kind.json",
+        "invalid/no-result-placeholder.json",
+        "invalid/result-dir-media-with-result.json",
+        "invalid/result-dir-with-result-in-then.json",
+        "invalid/result-dir-with-result.json",
+        "invalid/result-file-media-run.json",
+        "invalid/result-file-thresholds.json",
+        "invalid/result-major-1.json",
         "invalid/unknown-placeholder.json",
         "invalid/url-package-source.json",
         "run-integrity.json",
@@ -131,6 +132,9 @@ def test_examples_and_the_guide_use_the_format_const() -> None:
             pair = load_json(path)
             assert [item["format"] for item in pair] == [name, name]
             continue
+        if relative == "invalid/format-1.json":
+            assert load_json(path)["format"] == "livingproof-evaluator-implementation/1"
+            continue
         assert load_json(path)["format"] == name
         assert path.name not in {"request.json", "result.json"}
 
@@ -139,13 +143,10 @@ def test_the_guide_and_schema_state_the_closed_rules() -> None:
     guide = GUIDE.read_text()
     raw = SCHEMA.read_text()
     for text in (guide, raw):
-        assert "The format stays /1." in text
-        assert "A consumer MUST refuse a kind it does not know." in text
+        assert "The format is /2." in text
         assert "Any exit code not listed in exit_codes is a failure with no result." in text
         assert "Fixed at 3.12 for now and will widen later." in text
         assert "at the same commit" in text
-    assert "later minor version" in guide
-    assert "Later kinds arrive as minor versions" in guide
     assert "evaluator-descriptor.md" in guide
     assert (
         "Implementation descriptor: docs/implementation-descriptor.md"
@@ -164,7 +165,6 @@ def test_the_schema_identity_and_closed_objects() -> None:
     assert document["required"] == [
         "format",
         "id",
-        "kind",
         "grading",
         "package",
         "runtime",
@@ -235,55 +235,44 @@ def _drop_required_exit_zero(document: dict) -> dict:
     return copied
 
 
-def _open_kind(document: dict) -> dict:
+def _by_placeholder(document: dict) -> dict:
+    """The rule that picks its checks by the placeholder the arguments name."""
+    (clause,) = [clause for clause in document["allOf"] if "else" in clause]
+    return clause
+
+
+def _drop_exactly_one_result_rule(document: dict) -> dict:
     copied = copy.deepcopy(document)
-    kind = copied["properties"]["kind"]
-    kind.pop("enum")
-    kind["type"] = "string"
+    copied["allOf"] = [clause for clause in copied["allOf"] if "oneOf" not in str(clause)]
     return copied
 
 
-def _drop_clause(document: dict, *, kind: str, field: str) -> dict:
-    copied = copy.deepcopy(document)
-    copied["allOf"] = [
-        clause
-        for clause in copied["allOf"]
-        if not (
-            clause.get("if", {}).get("properties", {}).get("kind", {}).get("const") == kind
-            and field in clause.get("then", {}).get("properties", {})
-        )
-    ]
-    return copied
+def _drop_else_ref(ref: str):
+    """The schema with one rule taken out of the branch for an implementation that writes {result}."""
 
-
-def _drop_advisory_grading(document: dict) -> dict:
-    return _drop_clause(document, kind="advisory", field="grading")
-
-
-def _drop_scenario_grading(document: dict) -> dict:
-    return _drop_clause(document, kind="scenario", field="grading")
-
-
-def _drop_thresholds_ban(kind: str):
     def loosen(document: dict) -> dict:
-        return _drop_clause(document, kind=kind, field="arguments")
+        copied = copy.deepcopy(document)
+        arguments = _by_placeholder(copied)["else"]["properties"]["arguments"]["allOf"]
+        arguments[:] = [item for item in arguments if item.get("$ref") != ref]
+        return copied
 
     return loosen
 
 
-def _drop_media_ban(kind: str):
-    def loosen(document: dict) -> dict:
-        return _drop_clause(document, kind=kind, field="media")
-
-    return loosen
-
-
-def _drop_advisory_result_minor(document: dict) -> dict:
-    return _drop_clause(document, kind="advisory", field="result")
+def _drop_media_ban(document: dict) -> dict:
+    copied = copy.deepcopy(document)
+    del _by_placeholder(copied)["else"]["properties"]["media"]
+    return copied
 
 
 def _drop_no_result(document: dict) -> dict:
-    return _drop_ref_clause("scenario", "#/$defs/no_result")(document)
+    copied = copy.deepcopy(document)
+    del _by_placeholder(copied)["then"]
+    return copied
+
+
+def _drop_both(document: dict) -> dict:
+    return _drop_no_result(_drop_exactly_one_result_rule(document))
 
 
 def _drop_package_name_pattern(document: dict) -> dict:
@@ -294,24 +283,21 @@ def _drop_package_name_pattern(document: dict) -> dict:
 
 _PROBES = [
     ("extra-field.json", _drop_root_additional_properties),
+    ("kind-field.json", _drop_root_additional_properties),
     ("nested-extra-field.json", _drop_package_additional_properties),
     ("unknown-placeholder.json", _widen_argument_pattern),
     ("missing-exit-0.json", _drop_required_exit_zero),
-    ("scenario-grading-none.json", _drop_scenario_grading),
-    ("scenario-result.json", _drop_no_result),
-    ("scenario-result-then.json", _drop_no_result),
+    ("result-dir-with-result.json", _drop_both),
+    ("result-dir-with-result-in-then.json", _drop_no_result),
     (
-        "scenario-result-media.json",
+        "result-dir-media-with-result.json",
         lambda document: _allow_token(document, "media_argument", "result"),
     ),
-    ("unknown-kind-name.json", _open_kind),
     ("absolute-package-source.json", _drop_package_name_pattern),
-    ("advisory-grading.json", _drop_advisory_grading),
-    ("advisory-result-minor.json", _drop_advisory_result_minor),
-    ("integrity-media-run.json", _drop_media_ban("integrity")),
-    ("advisory-media-run.json", _drop_media_ban("advisory")),
-    ("integrity-thresholds.json", _drop_thresholds_ban("integrity")),
-    ("advisory-thresholds.json", _drop_thresholds_ban("advisory")),
+    ("result-file-media-run.json", _drop_media_ban),
+    ("result-file-thresholds.json", _drop_else_ref("#/$defs/no_thresholds")),
+    ("no-result-placeholder.json", _drop_exactly_one_result_rule),
+    ("both-result-placeholders.json", _drop_both),
 ]
 
 
@@ -408,7 +394,7 @@ def _with_result(version: str) -> dict:
 
 def _widen_result_pattern_to_unicode_digits(document: dict) -> dict:
     copied = copy.deepcopy(document)
-    copied["properties"]["result"]["pattern"] = r"^livingproof-evaluator-result/1\.\d+\.\d+(?!\n)$"
+    copied["properties"]["result"]["pattern"] = r"^livingproof-evaluator-result/2\.\d+\.\d+(?!\n)$"
     return copied
 
 
@@ -419,28 +405,18 @@ def _drop_result_newline_guard(document: dict) -> dict:
     return copied
 
 
-def test_result_accepts_1_minor_versions_and_refuses_another_major() -> None:
-    rule = "`result` is `livingproof-evaluator-result/1.<minor>.<patch>`. Another major is refused."
-    consumer = (
-        "Consumers must check that the produced result's format equals the declared value "
-        "and that its major is one they support."
-    )
-    guide = GUIDE.read_text()
-    raw = SCHEMA.read_text()
-    assert rule in raw and consumer in raw
-    fields = guide.split("## Fields", 1)[1].split("\n## ", 1)[0]
-    assert rule in fields
-    assert rule in guide.split("## Result", 1)[1]
-    assert consumer in guide
-    for version in ("1.0.0", "1.2.0", "1.12.3"):
+def test_result_accepts_2_minor_versions_and_refuses_another_major() -> None:
+    for version in ("2.0.0", "2.2.0", "2.12.3"):
         assert schema_errors(schema(), _with_result(version)) == [], version
-    for version in ("1.\u0662.0", "1.02.0", "1.2.0\n"):
+    for version in ("2.\u0662.0", "2.02.0", "2.2.0\n"):
         assert paths(_with_result(version)) == ["result"], version
-    assert paths(load_json(INVALID / "result-major-2.json")) == ["result"]
+    for version in ("1.4.0", "3.0.0"):
+        assert paths(_with_result(version)) == ["result"], version
+    assert paths(load_json(INVALID / "result-major-1.json")) == ["result"]
     widened = _widen_result_pattern_to_unicode_digits(schema())
-    assert schema_errors(widened, _with_result("1.\u0662.0")) == []
-    assert schema_errors(widened, _with_result("1.02.0")) == []
-    assert schema_errors(_drop_result_newline_guard(schema()), _with_result("1.2.0\n")) == []
+    assert schema_errors(widened, _with_result("2.\u0662.0")) == []
+    assert schema_errors(widened, _with_result("2.02.0")) == []
+    assert schema_errors(_drop_result_newline_guard(schema()), _with_result("2.2.0\n")) == []
 
 
 def _allow_nul_in_arguments(document: dict) -> dict:
@@ -490,42 +466,40 @@ def test_media_dir_appears_only_in_its_conditional() -> None:
     assert schema_errors(loosened, wrong_if) == []
 
 
-def test_integrity_grading_stays_none() -> None:
+def test_grading_is_none_or_robot_whichever_placeholder_the_arguments_name() -> None:
+    by_file = load_json(VALID)
+    by_directory = load_json(SCENARIO)
+    for base in (by_file, by_directory):
+        for grading in ("none", "robot"):
+            document = copy.deepcopy(base)
+            document["grading"] = grading
+            assert schema_errors(schema(), document) == [], grading
+        other = copy.deepcopy(base)
+        other["grading"] = "other"
+        assert paths(other) == ["grading"]
+    widened = schema()
+    del widened["properties"]["grading"]["enum"]
+    other = copy.deepcopy(by_file)
+    other["grading"] = "other"
+    assert schema_errors(widened, other) == []
+
+
+def test_a_descriptor_with_a_kind_field_is_refused() -> None:
+    for base in (load_json(VALID), load_json(SCENARIO), load_json(VALID.parent / "advisory.json")):
+        for kind in ("scenario", "integrity", "advisory"):
+            document = copy.deepcopy(base)
+            document["kind"] = kind
+            assert paths(document) == ["<root>"], kind
+    assert "kind" not in schema()["properties"]
+    assert "kind" not in schema()["required"]
+
+
+def test_the_format_is_the_new_major() -> None:
     document = load_json(VALID)
-    document["grading"] = "robot"
-    assert paths(document) == ["grading"]
-    assert schema_errors(_drop_clause(schema(), kind="integrity", field="grading"), document) == []
-
-
-def test_advisory_result_accepts_minor_1_3_or_later() -> None:
-    for version in ("1.3.0", "1.3.1", "1.4.0", "1.10.0"):
-        document = _with_result(version)
-        document["kind"] = "advisory"
-        assert schema_errors(schema(), document) == [], version
-
-
-def test_advisory_result_refuses_a_minor_before_1_3_and_another_major() -> None:
-    for version in ("1.2.0", "1.2.1"):
-        document = _with_result(version)
-        document["kind"] = "advisory"
-        assert paths(document) == ["result"], version
-    # Major 2 misses both the shared 1.x pattern and the advisory minor rule.
-    another_major = _with_result("2.0.0")
-    another_major["kind"] = "advisory"
-    assert paths(another_major) == ["result", "result"]
-
-
-def test_advisory_descriptors_validate_and_keep_the_media_dir_conditional() -> None:
-    for name in ("advisory.json", "battery-thermal.json"):
-        document = load_json(VALID.parent / name)
-        assert schema_errors(schema(), document) == []
-        assert document["kind"] == "advisory"
-        assert document["grading"] == "none"
-        assert document["result"] == "livingproof-evaluator-result/1.3.0"
-        assert document["arguments"][1] == {"if": "media_dir", "then": ["--media", "{media_dir}"]}
-    moved = load_json(VALID.parent / "advisory.json")
-    moved["arguments"][2] = "{media_dir}"
-    assert paths(moved) == ["arguments/2"]
+    assert document["format"] == format_const() == "livingproof-evaluator-implementation/2"
+    old = copy.deepcopy(document)
+    old["format"] = "livingproof-evaluator-implementation/1"
+    assert paths(old) == ["format"]
 
 
 def test_the_guide_says_to_refuse_duplicate_object_keys() -> None:
@@ -536,9 +510,8 @@ def test_the_guide_says_to_refuse_duplicate_object_keys() -> None:
 def test_the_scenario_descriptor_matches_the_two_package_commands() -> None:
     document = load_json(SCENARIO)
     assert schema_errors(schema(), document) == []
-    assert schema()["properties"]["kind"]["enum"] == ["integrity", "advisory", "scenario"]
+    assert "kind" not in document
     assert document["id"] == "livingproof-scenario"
-    assert document["kind"] == "scenario"
     assert document["grading"] == "robot"
     assert document["package"] == {"name": "livingproof-evaluator-scenario"}
     assert document["entrypoint"] == {"module": "livingproof_evaluator_scenario"}
@@ -565,35 +538,49 @@ def test_the_scenario_descriptor_matches_the_two_package_commands() -> None:
     }
     assert document["exit_codes"] == {"0": "result", "1": "refused"}
     assert "2" not in document["exit_codes"]
-    assert document["result"] == "livingproof-evaluator-result/1.1.0"
-    narrowed = schema()
-    narrowed["properties"]["kind"]["enum"] = ["integrity", "advisory"]
-    assert schema_errors(narrowed, document)
+    assert document["result"] == "livingproof-evaluator-result/2.0.0"
 
 
-def test_kind_and_grading_pair_only_three_ways() -> None:
-    bases = {
-        "integrity": load_json(VALID),
-        "advisory": load_json(VALID.parent / "advisory.json"),
-        "scenario": load_json(SCENARIO),
-    }
-    accepted = {("integrity", "none"), ("advisory", "none"), ("scenario", "robot")}
-    for kind, grading in (
-        ("integrity", "none"),
-        ("integrity", "robot"),
-        ("integrity", "other"),
-        ("advisory", "none"),
-        ("advisory", "robot"),
-        ("advisory", "other"),
-        ("scenario", "robot"),
-        ("scenario", "none"),
-        ("scenario", "other"),
+def test_the_second_result_file_descriptors_keep_the_media_dir_conditional() -> None:
+    for name in ("advisory.json", "battery-thermal.json"):
+        document = load_json(VALID.parent / name)
+        assert schema_errors(schema(), document) == []
+        assert "kind" not in document
+        assert document["grading"] == "none"
+        assert document["result"] == "livingproof-evaluator-result/2.0.0"
+        assert document["arguments"][1] == {"if": "media_dir", "then": ["--media", "{media_dir}"]}
+    moved = load_json(VALID.parent / "advisory.json")
+    moved["arguments"][2] = "{media_dir}"
+    assert paths(moved) == ["arguments/2"]
+
+
+def test_the_result_placeholder_decides_the_rules_and_the_name_of_the_evaluator_does_not() -> None:
+    by_file = load_json(VALID)
+    by_directory = load_json(SCENARIO)
+    # A result-file writer takes none of the directory-only inputs, and no media run.
+    for extra in (
+        "{thresholds}",
+        {"if": "specs_root", "then": ["--specs-root", "{specs_root}"]},
+        {"if": "worlds_root", "then": ["--worlds-root", "{worlds_root}"]},
     ):
-        document = copy.deepcopy(bases[kind])
-        document["kind"] = kind
+        document = copy.deepcopy(by_file)
+        document["arguments"].append(extra)
+        assert paths(document), extra
+    document = copy.deepcopy(by_file)
+    document["media"] = copy.deepcopy(by_directory["media"])
+    assert "media" in paths(document)
+    # A result-directory writer takes them all, whatever it grades.
+    for grading in ("none", "robot"):
+        document = copy.deepcopy(by_directory)
         document["grading"] = grading
-        errors = schema_errors(schema(), document)
-        assert (errors == []) is ((kind, grading) in accepted), (kind, grading, errors)
+        assert schema_errors(schema(), document) == [], grading
+    # Exactly one of the two result placeholders.
+    both = copy.deepcopy(by_file)
+    both["arguments"].append("{result_dir}")
+    neither = copy.deepcopy(by_file)
+    neither["arguments"] = [item for item in neither["arguments"] if item != "{result}"]
+    for document in (both, neither):
+        assert "arguments" in paths(document)
 
 
 def _drop_media_contains(document: dict, token: str) -> dict:
@@ -622,17 +609,18 @@ def test_world_and_identity_stay_on_the_media_run() -> None:
         assert schema_errors(loosened, document) == [], token
 
 
-RESULT_FILE = "integrity and advisory write that file. It is not a directory."
+RESULT_FILE = "{result} is the path of one result file. It is not a directory."
 RESULT_DIR = (
-    "`{result_dir}` is a directory a scenario run writes into. "
+    "`{result_dir}` is a directory a run writes into. "
     "The per-trial result files in that directory are the results, "
     "and each one carries the declared result format. "
     "`thresholds.json` and any other file in the directory are not results."
 )
 THRESHOLDS_ROW = (
-    "| `{thresholds}` | Path of the thresholds file a scenario trial reads. "
-    "Only `kind: scenario` may use it, in a top-level trial argument or inside `then`. "
-    "`integrity` and `advisory` reject it. |"
+    "| `{thresholds}` | Path of the thresholds file a trial reads. "
+    "Only an implementation that writes `{result_dir}` may use it, "
+    "in a top-level trial argument or inside `then`. "
+    "One that writes `{result}` rejects it. |"
 )
 WORLD_ROW = (
     "| `{world}` | Path of the world file the media run reads. "
@@ -653,44 +641,15 @@ EXIT_2 = (
 )
 
 
-def _drop_ref_clause(kind: str, ref: str):
-    def loosen(document: dict) -> dict:
-        copied = copy.deepcopy(document)
-        copied["allOf"] = [
-            clause
-            for clause in copied["allOf"]
-            if not (
-                clause.get("if", {}).get("properties", {}).get("kind", {}).get("const") == kind
-                and clause.get("then", {}).get("properties", {}).get("arguments", {}).get("$ref")
-                == ref
-            )
-        ]
-        return copied
-
-    return loosen
+def _drop_ref_clause(ref: str):
+    if ref == "#/$defs/no_result":
+        return _drop_no_result
+    return _drop_else_ref(ref)
 
 
-def _drop_contains_clause(kind: str, token: str):
-    needle = "\\{" + token + "\\}"
-
-    def loosen(document: dict) -> dict:
-        copied = copy.deepcopy(document)
-        copied["allOf"] = [
-            clause
-            for clause in copied["allOf"]
-            if not (
-                clause.get("if", {}).get("properties", {}).get("kind", {}).get("const") == kind
-                and clause.get("then", {})
-                .get("properties", {})
-                .get("arguments", {})
-                .get("contains", {})
-                .get("pattern")
-                == needle
-            )
-        ]
-        return copied
-
-    return loosen
+def _drop_contains_clause(token: str):
+    del token
+    return _drop_exactly_one_result_rule
 
 
 def test_the_media_run_needs_a_directory_and_a_world() -> None:
@@ -699,18 +658,18 @@ def test_the_media_run_needs_a_directory_and_a_world() -> None:
     assert MEDIA_RUN in schema()["properties"]["media"]["description"]
 
 
-def test_thresholds_inside_then_are_rejected_for_integrity_and_advisory() -> None:
-    for name, kind in (("run-integrity.json", "integrity"), ("advisory.json", "advisory")):
+def test_thresholds_inside_then_are_rejected_for_a_result_file_writer() -> None:
+    for name in ("run-integrity.json", "advisory.json"):
         document = load_json(VALID.parent / name)
         document["arguments"][1]["then"].append("{thresholds}")
-        assert paths(document) == ["arguments/1"], kind
-        assert schema_errors(_drop_thresholds_ban(kind)(schema()), document) == [], kind
+        assert paths(document) == ["arguments/1"], name
+        assert schema_errors(_drop_else_ref("#/$defs/no_thresholds")(schema()), document) == []
     scenario = load_json(SCENARIO)
     scenario["arguments"].append({"if": "result", "then": ["{thresholds}"]})
     assert schema_errors(schema(), scenario) == []
 
 
-def test_result_stays_a_file_for_integrity_and_advisory() -> None:
+def test_result_stays_a_file_for_a_result_file_writer() -> None:
     guide = GUIDE.read_text()
     assert RESULT_FILE in guide
     assert RESULT_FILE in SCHEMA.read_text()
@@ -723,30 +682,31 @@ def test_result_stays_a_file_for_integrity_and_advisory() -> None:
     missing = load_json(VALID)
     missing["arguments"] = [item for item in missing["arguments"] if item != "{result}"]
     assert "arguments" in paths(missing)
-    assert schema_errors(_drop_contains_clause("integrity", "result")(schema()), missing) == []
+    assert schema_errors(_drop_contains_clause("result")(schema()), missing) == []
 
 
-def test_result_dir_is_scenario_only() -> None:
+def test_result_dir_goes_with_a_directory_writer_only() -> None:
     scenario = load_json(SCENARIO)
     assert schema_errors(schema(), scenario) == []
     assert "{result_dir}" in scenario["arguments"]
     assert "{result_dir}" in scenario["media"]["arguments"]
     assert RESULT_DIR in GUIDE.read_text().split("## Scenario", 1)[1]
     assert RESULT_DIR in schema()["properties"]["media"]["description"]
-    for name, kind in (("run-integrity.json", "integrity"), ("advisory.json", "advisory")):
+    for name in ("run-integrity.json", "advisory.json"):
         document = load_json(VALID.parent / name)
         document["arguments"].append("{result_dir}")
-        assert paths(document) == ["arguments/4"], kind
-        assert (
-            schema_errors(_drop_ref_clause(kind, "#/$defs/no_result_dir")(schema()), document) == []
-        )
+        assert "arguments" in paths(document), name
     omitted = load_json(SCENARIO)
     omitted["arguments"] = [item for item in omitted["arguments"] if item != "{result_dir}"]
     assert "arguments" in paths(omitted)
-    assert schema_errors(_drop_contains_clause("scenario", "result_dir")(schema()), omitted) == []
+    loosened = [
+        error.split(": ", 1)[0]
+        for error in schema_errors(_drop_contains_clause("result_dir")(schema()), omitted)
+    ]
+    assert "arguments" not in loosened
 
 
-def test_advisory_requires_a_top_level_result_file() -> None:
+def test_a_result_file_writer_needs_a_top_level_result_file() -> None:
     missing = load_json(VALID.parent / "advisory.json")
     missing["arguments"] = [item for item in missing["arguments"] if item != "{result}"]
     nested = load_json(VALID.parent / "advisory.json")
@@ -754,7 +714,7 @@ def test_advisory_requires_a_top_level_result_file() -> None:
     nested["arguments"].append({"if": "result", "then": ["{result}"]})
     for document in (missing, nested):
         assert paths(document) == ["arguments"]
-    loosened = _drop_contains_clause("advisory", "result")(schema())
+    loosened = _drop_contains_clause("result")(schema())
     assert schema_errors(loosened, missing) == []
     assert schema_errors(loosened, nested) == []
 
@@ -773,48 +733,32 @@ def test_result_dir_inside_then_is_rejected(name: str, guard: str) -> None:
     assert schema_errors(loosened, document) == []
 
 
-def test_result_dir_contains_requires_a_string() -> None:
+def test_result_dir_counts_only_as_a_top_level_string() -> None:
     only_inside_then = load_json(SCENARIO)
     only_inside_then["arguments"] = [
         "{evidence_manifest}",
         {"if": "result", "then": ["{result_dir}"]},
-        "--thresholds",
-        "{thresholds}",
     ]
     missing = load_json(SCENARIO)
     missing["arguments"] = [
         "{evidence_manifest}",
         {"if": "media_dir", "then": ["--kept"]},
-        "--thresholds",
-        "{thresholds}",
     ]
+    loosened = _drop_contains_clause("result_dir")(schema())
     for document in (only_inside_then, missing):
-        assert paths(document) == ["arguments"]
-    loosened = schema()
-    for clause in loosened["allOf"]:
-        contains = (
-            clause.get("then", {}).get("properties", {}).get("arguments", {}).get("contains", {})
-        )
-        if contains.get("pattern") == "\\{result_dir\\}":
-            del contains["type"]
-    assert schema_errors(loosened, only_inside_then) == []
-    assert schema_errors(loosened, missing) == []
+        assert "arguments" in paths(document)
+        assert "arguments" not in [
+            error.split(": ", 1)[0] for error in schema_errors(loosened, document)
+        ]
 
 
-def test_scenario_refuses_result() -> None:
-    for name in ("scenario-result.json", "scenario-result-then.json", "scenario-result-media.json"):
+def test_a_directory_writer_refuses_result() -> None:
+    for name in (
+        "result-dir-with-result.json",
+        "result-dir-with-result-in-then.json",
+        "result-dir-media-with-result.json",
+    ):
         assert schema_errors(schema(), load_json(INVALID / name))
-
-
-def test_the_released_unknown_kind_file_fails_at_arguments_and_grading() -> None:
-    # v1.9.1 shipped this path with kind scenario before that kind existed.
-    # It keeps those bytes: grading is none, a top-level {result} is present, and
-    # {result_dir} is absent. Do not edit it to make one of those failures go away.
-    assert paths(load_json(INVALID / "unknown-kind.json")) == [
-        "arguments",
-        "arguments/3",
-        "grading",
-    ]
 
 
 def test_both_not_results_sentences_stay() -> None:
@@ -906,11 +850,11 @@ def test_argument_descriptions_name_their_tokens() -> None:
 
 def test_the_result_placeholder_row() -> None:
     guide = GUIDE.read_text()
-    assert "Only integrity and advisory may use it." in guide
-    assert "scenario rejects it." in guide
-    assert "A scenario run names `{result_dir}` there instead, and rejects `{result}`." in guide
-    assert 'On a scenario run, `result` is never present, so `if: "result"` never fires there.' in (
-        guide
+    assert "An implementation that writes `{result_dir}` rejects it." in guide
+    assert "name exactly one of `{result}` and `{result_dir}`" in guide
+    assert (
+        'When the arguments name `{result_dir}`, `result` is never present, so `if: "result"` never fires there.'
+        in guide
     )
 
 
@@ -981,14 +925,16 @@ def test_two_robot_graders_are_each_valid_and_left_to_the_consumer() -> None:
 SPECS_ROW = (
     "| `{specs_root}` | Path of a robot-capability-specs checkout, the directory that holds `specs/`. "
     "Optional, so it appears only inside a conditional whose `if` is `specs_root`. "
-    "Only `kind: scenario` may use it, in the trial run or in `media.arguments`. "
+    "Only an implementation that writes `{result_dir}` may use it, "
+    "in the trial run or in `media.arguments`. "
     "The scenario package reads `specs/scenarios/<id>/parameters.json` from it, "
     "for the scenario the manifest's lock names. |"
 )
 WORLDS_ROW = (
     "| `{worlds_root}` | Path of a livingproof-worlds checkout, the directory that holds `worlds/`. "
     "Optional, so it appears only inside a conditional whose `if` is `worlds_root`. "
-    "Only `kind: scenario` may use it, in the trial run or in `media.arguments`. "
+    "Only an implementation that writes `{result_dir}` may use it, "
+    "in the trial run or in `media.arguments`. "
     "The scenario package reads `worlds/<id>/<version>/world.json` from it "
     "and checks that file's sha256 against the lock's. |"
 )
@@ -1000,11 +946,10 @@ WORLD_DOCUMENT = (
     "A world document is the `{world}` file or, when `media.arguments` names `{worlds_root}`, "
     "the world the manifest's lock names inside that worlds root."
 )
-# The scenario example as v1.12.0 released it: walk-hallway only, no catalog roots.
+# A scenario-style descriptor with the walk-hallway trial only and no catalog roots.
 HALLWAY_DESCRIPTOR = {
-    "format": "livingproof-evaluator-implementation/1",
+    "format": "livingproof-evaluator-implementation/2",
     "id": "livingproof-scenario",
-    "kind": "scenario",
     "grading": "robot",
     "package": {"name": "livingproof-evaluator-scenario"},
     "runtime": {"python": "3.12"},
@@ -1029,7 +974,7 @@ HALLWAY_DESCRIPTOR = {
         ],
     },
     "exit_codes": {"0": "result", "1": "refused"},
-    "result": "livingproof-evaluator-result/1.1.0",
+    "result": "livingproof-evaluator-result/2.0.0",
 }
 SPECS_IF = {"if": "specs_root", "then": ["--specs-root", "{specs_root}"]}
 WORLDS_IF = {"if": "worlds_root", "then": ["--worlds-root", "{worlds_root}"]}
@@ -1120,13 +1065,12 @@ def test_a_catalog_conditional_with_no_then_or_a_nested_conditional_is_rejected(
 
 @pytest.mark.parametrize("name", ["run-integrity.json", "advisory.json"])
 @pytest.mark.parametrize("conditional", [SPECS_IF, WORLDS_IF])
-def test_integrity_and_advisory_reject_the_catalog_roots(name: str, conditional: dict) -> None:
-    kind = "integrity" if name == "run-integrity.json" else "advisory"
+def test_a_result_file_writer_rejects_the_catalog_roots(name: str, conditional: dict) -> None:
     document = load_json(VALID.parent / name)
     index = len(document["arguments"])
     document["arguments"].append(conditional)
     assert paths(document) == [f"arguments/{index}"]
-    loosened = _drop_ref_clause(kind, "#/$defs/no_catalog_roots")(schema())
+    loosened = _drop_ref_clause("#/$defs/no_catalog_roots")(schema())
     assert schema_errors(loosened, document) == []
     bare = load_json(VALID.parent / name)
     bare["arguments"].append({"if": conditional["if"], "then": ["--kept"]})

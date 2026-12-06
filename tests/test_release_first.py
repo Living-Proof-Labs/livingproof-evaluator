@@ -47,7 +47,18 @@ def test_release_waits_only_on_verification_not_on_the_demo_run_or_manual():
     assert "needs.manual" not in job(VERIFY, "release")
 
 
-@pytest.mark.parametrize("name", POST_RELEASE)
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param(
+            "demo-run-release",
+            marks=pytest.mark.skip(
+                reason="Demo jobs are off until #182: https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/182"
+            ),
+        ),
+        "manual-release",
+    ],
+)
 def test_main_demo_run_and_manual_depend_on_the_published_release(name):
     assert "release" in needs(name)
     gate = condition(VERIFY, name)
@@ -102,6 +113,9 @@ def test_pages_deploys_with_the_attempt_the_manual_was_sealed_with():
     assert 'echo "attempt=$PLAN_ATTEMPT" >> "$GITHUB_OUTPUT"' in job(MANUAL, "build")
 
 
+@pytest.mark.skip(
+    reason="Demo jobs are off until #182: https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/182"
+)
 def test_pull_requests_keep_building_previews_from_the_candidate():
     assert "if: github.event_name == 'pull_request'" in job(VERIFY, "demo-run")
     pr_commit = "${{ github.event.pull_request.head.sha }}"

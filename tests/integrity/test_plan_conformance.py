@@ -66,8 +66,9 @@ def test_unmet_preconditions_are_not_applicable_and_not_an_error() -> None:
     assert "percentage" not in check
     assert check["findings"] == []
     matches_rules(check, plan_conformance(request["integrity"]))
-    assert result["integrity"]["run"]["test_system_status"] == "COMPLETED"
-    assert result["integrity"]["run"]["percentage"] == 100
+    # Nothing applicable was judged, so the run is not a pass.
+    assert result["integrity"]["run"]["test_system_status"] == "INCONCLUSIVE"
+    assert "percentage" not in result["integrity"]["run"]
 
 
 def test_the_lock_comparison_is_skipped_when_the_manifest_has_no_lock_block() -> None:
