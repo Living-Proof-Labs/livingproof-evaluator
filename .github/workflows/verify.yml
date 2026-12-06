@@ -122,7 +122,9 @@ jobs:
     # Demo data from mock evaluators (#98): one Unitree G1 stock MuJoCo hallway trial,
     # declaring only this repository's two mock evaluators at the commit under test.
     # Pull requests only. A main push runs demo-run-release after the release instead (#109).
-    if: github.event_name == 'pull_request'
+    # Off until capability-verifier 438 ships and the Action reads the 2.x contract:
+    # https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/182
+    if: false
     # capability-verifier's comment job declares pull-requests: write.
     # With comment left false it never writes.
     permissions:
@@ -162,7 +164,7 @@ jobs:
     # Only the skips listed per event in ALLOWED_SKIPS pass; every other job must succeed.
     # Adding a verification job to this workflow requires adding it to `needs` here.
     if: always()
-    needs: [verify, version, demo-run, manual]
+    needs: [verify, version]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
@@ -208,14 +210,9 @@ jobs:
     # Release-first (#109): after `release` has tagged the commit, the mocks are declared
     # at that release tag. `ref` stays the G1 robot's commit, as in the pull request run.
     needs: release
-    if: >-
-      github.event_name == 'push' &&
-      github.ref == 'refs/heads/main' &&
-      needs.release.result == 'success' &&
-      needs.release.outputs.published == 'true' &&
-      needs.release.outputs.version != '' &&
-      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
-      needs.release.outputs.commit == github.sha
+    # Off until capability-verifier 438 ships and the Action reads the 2.x contract:
+    # https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/182
+    if: false
     permissions:
       contents: read
       pull-requests: write

@@ -135,6 +135,9 @@ def _action_pins() -> set[str]:
     return set(re.findall(rf"uses: {ACTION}/[\w./-]+@([0-9a-f]{{40}})", text))
 
 
+@pytest.mark.skip(
+    reason="Demo jobs are off until #182: https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/182"
+)
 def test_demo_run_uses_the_released_action_with_only_the_mocks():
     demo = job(VERIFY, "demo-run")
     assert re.search(rf"uses: {ACTION}/\.github/workflows/report\.yml@[0-9a-f]{{40}} # ", demo)
