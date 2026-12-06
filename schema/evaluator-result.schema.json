@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/evaluator-result.schema.json",
   "title": "livingproof-evaluator-result/2.0.0",
-  "description": "Shared result envelope. A result carries at most one payload: scenario (step verdicts), integrity (test-system status, success, percentage, and findings), or advisory (an observation that never grades and produces no robot result or test-system status). The payload that is present decides what the result contains. A result with no payload contributes only through its descriptor, and requires one. An advisory result also requires a descriptor. Whether a finding counts toward the run verdict is that finding's tier in the descriptor, for every evaluator. The evaluator object has no kind field, and a result that carries one is rejected. Each step may carry an optional details object with observed, threshold, margin, and unit. A 1.x result, which carries evaluator.kind, is a different major and is refused.",
+  "description": "Shared result envelope. A result carries at most one payload: scenario, integrity, or advisory (an observation that never grades and produces no robot result or test-system status). The payload that is present decides what the result contains. A result with no payload contributes only through its descriptor, and requires one. An advisory result also requires a descriptor. Whether a finding counts toward the run verdict is that finding's tier in the descriptor, for every evaluator. The evaluator object has no kind field, and a result that carries one is rejected. The envelope only requires a scenario or integrity payload to be an object: each evaluator validates its own payload against its own schema, which this contract does not reference. A 1.x result, which carries evaluator.kind, is a different major and is refused.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "evaluator", "inputs", "timestamps"],
@@ -10,7 +10,7 @@
     "format": {
       "type": "string",
       "pattern": "^livingproof-evaluator-result/2\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?!\\n)$",
-      "description": "Major 2. A 2.0 consumer accepts any 2.minor document, drops unknown fields, and still validates the fields it knows. A 2.x minor version may add run statuses, and a consumer must treat any run status it does not recognise as not graded. See docs/run-integrity.md, docs/evaluator-descriptor.md, and docs/advisory.md."
+      "description": "Major 2. A 2.0 consumer accepts any 2.minor document, drops unknown fields, and still validates the fields it knows. A 2.x minor version may add run statuses, and a consumer must treat any run status it does not recognise as not graded. See docs/evaluator-descriptor.md and docs/advisory.md."
     },
     "evaluator": {
       "$ref": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/defs.schema.json#/$defs/evaluator"
@@ -37,10 +37,12 @@
       "description": "Display copy and the evaluator's findings. Required when the result carries no payload and when it carries advisory. descriptor.kind is a display label and does not select the payload."
     },
     "scenario": {
-      "$ref": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/scenario/result.schema.json"
+      "type": "object",
+      "description": "The scenario evaluator's payload. Its shape is owned and validated by livingproof-evaluator-scenario."
     },
     "integrity": {
-      "$ref": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/integrity/result.schema.json"
+      "type": "object",
+      "description": "The run integrity evaluator's payload. Its shape is owned and validated by livingproof-evaluator-run."
     },
     "advisory": {"$ref": "#/$defs/advisory"},
     "verdict": false,
@@ -71,42 +73,6 @@
     {
       "if": {"required": ["advisory"]},
       "then": {"required": ["descriptor"]}
-    },
-    {
-      "if": {
-        "properties": {
-          "integrity": {
-            "properties": {
-              "checks": {
-                "items": {
-                  "properties": {"applicable": {"const": false}},
-                  "required": ["applicable"]
-                }
-              }
-            },
-            "required": ["checks"]
-          }
-        },
-        "required": ["integrity"]
-      },
-      "then": {
-        "properties": {
-          "integrity": {
-            "properties": {
-              "run": {"properties": {"test_system_status": {"const": "INCONCLUSIVE"}}}
-            }
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "integrity": {
-            "properties": {
-              "run": {"properties": {"test_system_status": {"enum": ["COMPLETED", "ERROR"]}}}
-            }
-          }
-        }
-      }
     }
   ],
   "$defs": {

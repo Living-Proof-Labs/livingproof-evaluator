@@ -120,7 +120,6 @@ def test_the_guide_states_what_advisory_may_not_do() -> None:
         SCHEMA_ROOT / "evaluator-request.schema.json",
         ROOT / "docs" / "advisory.md",
         ROOT / "docs" / "implementation-descriptor.md",
-        ROOT / "docs" / "run-integrity.md",
     )
     for path in banned:
         assert "health" not in path.read_text().lower(), path

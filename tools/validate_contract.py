@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Validate an evaluator request or result.
 
-The envelope schema checks the shared fields, rejects unknown check ids, and
-rejects verdict-like finding categories. Each integrity check is then validated
-against the schema named in schema/integrity/checks/registry.json. A result
-may carry a descriptor. Strict validation applies that schema and the SVG
+The envelope schema checks the shared fields. A scenario or integrity payload
+only has to be an object here: each evaluator validates its own payload against
+its own schema. A result may carry a descriptor. Strict validation applies that schema and the SVG
 subset. An omitted descriptor title makes display_name and publisher follow the
 descriptor plain-text pattern, and an omitted descriptor icon is checked against
 the SVG subset. The envelope has no evaluator kind. The payload that is present
@@ -52,57 +51,12 @@ def _errors(schema: dict, instance: object) -> list[str]:
     return contract.schema_errors(schema, instance)
 
 
-def dispatch_checks(document: dict) -> list[str]:
-    """Apply each integrity check's registry schema. Unknown ids are errors."""
-    payload = document.get("integrity")
-    if not isinstance(payload, dict):
-        return []
-    registry = {entry["id"]: entry for entry in contract.check_registry()}
-    errors: list[str] = []
-    for index, check in enumerate(payload.get("checks") or []):
-        if not isinstance(check, dict):
-            continue
-        entry = registry.get(check.get("id"))
-        if entry is None:
-            errors.append(f"checks/{index}: id {check.get('id')!r} is not in the registry")
-            continue
-        accepted = [entry["version"], *entry.get("previous_versions", [])]
-        if check.get("version") not in accepted:
-            errors.append(
-                f"checks/{index}: version {check.get('version')!r} does not match {entry['version']}"
-            )
-        schema = contract.load_json(ROOT / entry["schema"])
-        errors.extend(f"checks/{index}: {item}" for item in _errors(schema, check))
-    return errors
-
-
-def _inconclusive_with_applicable_errors(document: dict) -> list[str]:
-    """A run with an applicable check cannot be INCONCLUSIVE."""
-    fmt = document.get("format")
-    if not isinstance(fmt, str) or "result/" not in fmt:
-        return []
-    payload = document.get("integrity")
-    if not isinstance(payload, dict) or not isinstance(payload.get("run"), dict):
-        return []
-    if payload["run"].get("test_system_status") != "INCONCLUSIVE":
-        return []
-    checks = payload.get("checks")
-    if isinstance(checks, list) and any(
-        isinstance(c, dict) and c.get("applicable") is True for c in checks
-    ):
-        return ["integrity/run: INCONCLUSIVE is not allowed when a check is applicable"]
-    return []
-
-
 def validate_document(document: dict) -> list[str]:
-    """Envelope schema plus registry dispatch. Empty means the document is valid."""
+    """Envelope schema plus the cross-field rules. Empty means the document is valid."""
     fmt = document.get("format")
     is_request = isinstance(fmt, str) and "request/" in fmt
     schema = contract.request_schema() if is_request else contract.result_schema()
     errors = _errors(schema, document)
-    if "integrity" in document and isinstance(fmt, str) and "result/" in fmt:
-        errors.extend(dispatch_checks(document))
-    errors.extend(_inconclusive_with_applicable_errors(document))
     if _RESULT_FORMAT.fullmatch(str(document.get("format", ""))):
         errors.extend(_omitted_title_plain_text_errors(document))
         errors.extend(_omitted_icon_subset_errors(document))

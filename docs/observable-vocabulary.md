@@ -4,7 +4,7 @@ This is the vocabulary a scenario step may use for the hallway: the terms for wh
 
 The vocabulary is deliberately small. It holds only the terms the hallway scenario and its fixtures use today. It is not an ontology: a term is added when a scenario fixture uses it, not before. Feet are not defined: a term goes in when a fixture or check first observes it.
 
-This vocabulary does not map terms to MCAP channels or fields, and it does not name a robot model. Those belong to the observation-binding format and the robot bindings. A binding says which terms it can supply (`bound_observables`). A step that names a term the binding does not supply is `not evaluated`, as in the `examples/scenario/not-evaluated` example, whose `tail` observable is not in this vocabulary.
+This vocabulary does not map terms to MCAP channels or fields, and it does not name a robot model. Those belong to the observation-binding format and the robot bindings. A binding says which terms it can supply (`bound_observables`). A step that names a term the binding does not supply is `not evaluated`, as in the `not-evaluated` example in livingproof-evaluator-scenario, whose `tail` observable is not in this vocabulary.
 
 The definitions are published as data in [`examples/vocabulary/hallway/vocabulary.json`](../examples/vocabulary/hallway/vocabulary.json), checked by [`schema/vocabulary.schema.json`](../schema/vocabulary.schema.json). The tests keep this page, the data and the scenario examples equal.
 
@@ -26,7 +26,7 @@ Scenario text calls it "base".
 
 Used in:
 
-- examples/scenario/graded/request.json: steps reach-the-exit and stay-near-centerline
+- examples/descriptor/scenario-with-icon/request.json: steps reach-the-exit and stay-near-centerline
 - livingproof-evaluator-scenario checks.py: exit crossing and distance from the route, from the base point of each trace sample (x, y)
 - robot-capability-specs walk-hallway README: places, not axes (the body point is the base origin)
 
@@ -41,7 +41,7 @@ Scenario text calls it "base height".
 
 Used in:
 
-- examples/scenario/graded/request.json: step stay-upright (the step text names the fall height, the absolute fall_height the spec grades)
+- examples/descriptor/scenario-with-icon/request.json: step stay-upright (the step text names the fall height, the absolute fall_height the spec grades)
 - livingproof-evaluator-scenario checks.py: fail_less grades min_base_height against fall_height, which is the manifest's fall_base_height
 - livingproof-evaluator-scenario run manifest: configuration.profile.locomotion.nominal_base_height and fall_base_height
 

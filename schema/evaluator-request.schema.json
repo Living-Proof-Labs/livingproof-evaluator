@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/evaluator-request.schema.json",
   "title": "livingproof-evaluator-request/2.0.0",
-  "description": "Shared request envelope. A request carries the payload its evaluator needs, scenario or integrity, chosen by which one is present. It carries at most one, and a request with both is rejected. The envelope names no evaluator kind: the evaluator object has no kind field, and one is rejected. A request does not carry a descriptor. The descriptor is result output.",
+  "description": "Shared request envelope. A request carries the payload its evaluator needs, scenario or integrity, chosen by which one is present. It carries at most one, and a request with both is rejected. The envelope only requires a payload to be an object: each evaluator validates its own payload against its own schema, which this contract does not reference. The envelope names no evaluator kind: the evaluator object has no kind field, and one is rejected. A request does not carry a descriptor. The descriptor is result output.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "evaluator", "inputs", "timestamps"],
@@ -10,7 +10,7 @@
     "format": {
       "type": "string",
       "pattern": "^livingproof-evaluator-request/2\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?!\\n)$",
-      "description": "Major 2. A 2.0 consumer accepts any 2.minor document, ignores unknown fields, and still validates the fields it knows. A 1.x request, which carries evaluator.kind, is a different major and is refused. See docs/run-integrity.md."
+      "description": "Major 2. A 2.0 consumer accepts any 2.minor document, ignores unknown fields, and still validates the fields it knows. A 1.x request, which carries evaluator.kind, is a different major and is refused."
     },
     "evaluator": {
       "$ref": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/defs.schema.json#/$defs/evaluator"
@@ -31,10 +31,12 @@
       }
     },
     "scenario": {
-      "$ref": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/scenario/request.schema.json"
+      "type": "object",
+      "description": "The scenario evaluator's payload. Its shape is owned and validated by livingproof-evaluator-scenario."
     },
     "integrity": {
-      "$ref": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/integrity/request.schema.json"
+      "type": "object",
+      "description": "The run integrity evaluator's payload. Its shape is owned and validated by livingproof-evaluator-run."
     }
   },
   "allOf": [

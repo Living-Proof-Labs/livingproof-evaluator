@@ -244,11 +244,11 @@ The report does not, by itself, name a particular evaluator, write that evaluato
 
 Every fixture under `examples/descriptor/` is example data. The hashes, run ids, trial outcomes, grades, and URIs are synthetic. They are not recordings from a published run. Each pair is a request and a result. The request has no descriptor. The payloads are copies of the fixtures named below, so the input hashes stay the hashes of those payloads.
 
-- `examples/descriptor/scenario-with-icon/` copies `examples/scenario/graded/`. The descriptor has the scenario mark, a grade, and one finding. The grade `67` is example data. It is not a fold of the three step verdicts.
+- `examples/descriptor/scenario-with-icon/` copies the scenario `graded` example, now in livingproof-evaluator-scenario. The descriptor has the scenario mark, a grade, and one finding. The grade `67` is example data. It is not a fold of the three step verdicts.
 - `examples/descriptor/scenario-without-icon/` copies the same graded payload. The descriptor has the finding and omits `icon` and `grade`. The envelope icon stays the placeholder.
-- `examples/descriptor/integrity-with-icon/` copies `examples/integrity/pins-partial/`. The descriptor uses the Run Integrity mark and two findings. It omits `grade`, so the fixture does not copy `integrity.run.percentage`.
-- `examples/descriptor/integrity-without-icon/` copies `examples/integrity/clean/`. The descriptor omits `icon` and `findings`, and it includes `success_copy`. That is the satisfied case.
-- `examples/descriptor/integrity-with-facts/` copies `examples/integrity/pins-partial/` and adds a passing `completeness` check. The descriptor has the two findings and seven `facts` rows, one of each state, in the order failed, passed, not_checked, setting. One setting row carries `default: true`.
+- `examples/descriptor/integrity-with-icon/` copies the integrity `pins-partial` example, now in livingproof-evaluator-run. The descriptor uses the Run Integrity mark and two findings. It omits `grade`, so the fixture does not copy `integrity.run.percentage`.
+- `examples/descriptor/integrity-without-icon/` copies the integrity `clean` example, now in livingproof-evaluator-run. The descriptor omits `icon` and `findings`, and it includes `success_copy`. That is the satisfied case.
+- `examples/descriptor/integrity-with-facts/` copies the integrity `pins-partial` example and adds a passing `completeness` check. The descriptor has the two findings and seven `facts` rows, one of each state, in the order failed, passed, not_checked, setting. One setting row carries `default: true`.
 
 The marks are the example art, rewritten into the subset. `icon_accessible_name` is `Scenario` or `Run Integrity`.
 

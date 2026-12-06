@@ -15,13 +15,13 @@ from validate_contract import validate_document
 from support import EXAMPLES, SCHEMA_ROOT, load_json, schema_errors
 
 RESULTS = {
-    "scenario": EXAMPLES / "scenario" / "graded" / "result.json",
-    "integrity": EXAMPLES / "integrity" / "clean" / "result.json",
+    "scenario": EXAMPLES / "descriptor" / "scenario-without-icon" / "result.json",
+    "integrity": EXAMPLES / "descriptor" / "integrity-without-icon" / "result.json",
     "advisory": EXAMPLES / "advisory" / "battery-thermal" / "result.json",
 }
 REQUESTS = {
-    "scenario": EXAMPLES / "scenario" / "graded" / "request.json",
-    "integrity": EXAMPLES / "integrity" / "clean" / "request.json",
+    "scenario": EXAMPLES / "descriptor" / "scenario-without-icon" / "request.json",
+    "integrity": EXAMPLES / "descriptor" / "integrity-without-icon" / "request.json",
 }
 KINDS = ("scenario", "integrity", "advisory")
 
@@ -145,12 +145,6 @@ def test_an_implementation_that_declares_a_kind_is_refused() -> None:
     assert schema_errors(schema, document) == []
     document["kind"] = "scenario"
     assert schema_errors(schema, document) != []
-
-
-def test_an_integrity_payload_is_dispatched_to_the_check_registry_without_a_kind() -> None:
-    document = result("integrity")
-    document["integrity"]["checks"][0]["id"] = "no-such-check"
-    assert validate_document(document) != []
 
 
 def test_a_duplicate_advisory_trial_index_is_refused_without_a_kind() -> None:
