@@ -57,8 +57,8 @@ def test_results_without_facts_still_validate() -> None:
     assert validate_document(document) == []
     older = load_json(EXAMPLES / "descriptor" / "scenario-with-icon" / "result.json")
     assert validate_document(older) == []
-    clean = load_json(EXAMPLES / "integrity" / "clean" / "result.json")
-    assert "descriptor" not in clean
+    clean = load_json(EXAMPLES / "descriptor" / "integrity-without-icon" / "result.json")
+    clean.pop("descriptor")
     assert validate_document(clean) == []
 
 

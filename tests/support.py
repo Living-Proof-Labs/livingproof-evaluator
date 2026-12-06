@@ -12,24 +12,6 @@ from referencing import Registry, Resource
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_ROOT = ROOT / "schema"
 EXAMPLES = ROOT / "examples"
-REGISTRY_PATH = SCHEMA_ROOT / "integrity" / "checks" / "registry.json"
-
-ROBOT_KEYS = {
-    "verdict",
-    "grade",
-    "pass",
-    "fail",
-    "passed",
-    "failed",
-    "total",
-    "count",
-    "counts",
-    "required_passes",
-    "fraction",
-    "ratio",
-    "pass_count",
-    "fail_count",
-}
 
 
 def load_json(path: Path) -> object:
@@ -79,35 +61,5 @@ def result_schema() -> dict:
     return load_json(SCHEMA_ROOT / "evaluator-result.schema.json")
 
 
-def check_registry() -> list[dict]:
-    document = load_json(REGISTRY_PATH)
-    return document["checks"]
-
-
 def example_dirs() -> list[Path]:
     return sorted(path.parent for path in EXAMPLES.rglob("request.json"))
-
-
-def walk_keys(value: object) -> list[str]:
-    found: list[str] = []
-    if isinstance(value, dict):
-        found.extend(value)
-        for child in value.values():
-            found.extend(walk_keys(child))
-    elif isinstance(value, list):
-        for child in value:
-            found.extend(walk_keys(child))
-    return found
-
-
-def walk_strings(value: object) -> list[str]:
-    found: list[str] = []
-    if isinstance(value, str):
-        found.append(value)
-    elif isinstance(value, dict):
-        for child in value.values():
-            found.extend(walk_strings(child))
-    elif isinstance(value, list):
-        for child in value:
-            found.extend(walk_strings(child))
-    return found

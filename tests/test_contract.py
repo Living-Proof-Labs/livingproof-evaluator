@@ -1,25 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Shared envelope, both request payloads, and the integrity check index."""
+"""The shared envelope. Each evaluator owns and validates its own payload (#185)."""
 
 from __future__ import annotations
 
 import hashlib
 import json
-import re
 from pathlib import Path
+from urllib.parse import urljoin
 
 import pytest
 
-from integrity_rules import run_summary
 from support import (
     EXAMPLES,
-    REGISTRY_PATH,
-    ROBOT_KEYS,
-    ROOT,
     SCHEMA_ROOT,
     assert_invalid,
     assert_valid,
-    check_registry,
     example_dirs,
     load_json,
     request_schema,
@@ -27,17 +22,15 @@ from support import (
     schema_errors,
     schema_registry,
     validator_for,
-    walk_keys,
-    walk_strings,
 )
 
-K_OF_N = re.compile(r"\b\d+\s+of\s+\d+\b|\b\d+\s*/\s*\d+\b")
-ROBOT_TOKENS = {"PASS", "FAIL", "pass", "fail"}
+CONTRACT_IDS = "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/"
+PAYLOADS = ("scenario", "integrity")
 
 
 def payload_key(document: dict) -> str:
     """The one request payload that is present. The payload decides, not a kind field."""
-    present = [key for key in ("scenario", "integrity") if key in document]
+    present = [key for key in PAYLOADS if key in document]
     assert len(present) == 1
     return present[0]
 
@@ -46,42 +39,71 @@ def canonical(value: object) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 
 
+def refs(value: object) -> list[str]:
+    found: list[str] = []
+    if isinstance(value, dict):
+        if isinstance(value.get("$ref"), str):
+            found.append(value["$ref"])
+        for child in value.values():
+            found.extend(refs(child))
+    elif isinstance(value, list):
+        for child in value:
+            found.extend(refs(child))
+    return found
+
+
 def test_schemas_are_draft_2020_12() -> None:
     registry = schema_registry()
-    assert registry.contents(
-        "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/defs.schema.json"
-    )
+    assert registry.contents(CONTRACT_IDS + "defs.schema.json")
     for path in SCHEMA_ROOT.rglob("*.schema.json"):
         schema = load_json(path)
         validator_for(schema)
 
 
-def test_check_registry_matches_its_schema() -> None:
-    schema = load_json(SCHEMA_ROOT / "integrity" / "checks" / "registry.schema.json")
-    assert_valid(schema, load_json(REGISTRY_PATH))
-    ids = [entry["id"] for entry in check_registry()]
-    assert ids == sorted(set(ids), key=ids.index)
-    assert len(ids) == len(set(ids))
+def test_the_contract_holds_only_the_shared_shapes() -> None:
+    """No evaluator-specific schema is left in the generic contract (#185)."""
+    assert [path for path in SCHEMA_ROOT.iterdir() if path.is_dir()] == []
+    for path in SCHEMA_ROOT.glob("*.schema.json"):
+        assert load_json(path)["$id"] == CONTRACT_IDS + path.name
 
 
-def test_the_result_schema_lists_exactly_the_registered_checks() -> None:
-    result = load_json(SCHEMA_ROOT / "integrity" / "result.schema.json")
-    registered = [entry["id"] for entry in check_registry()]
-    assert result["$defs"]["check"]["properties"]["id"]["enum"] == registered
-    refs = [
-        item["$ref"].rsplit("/", 1)[1] for item in result["properties"]["checks"]["items"]["oneOf"]
-    ]
-    assert refs == [f"{check_id}.schema.json" for check_id in registered]
+def test_shared_schemas_reference_no_evaluator_specific_schema() -> None:
+    """Every $ref is local or names a shared schema that is in this directory (#185)."""
+    shared = {CONTRACT_IDS + path.name for path in SCHEMA_ROOT.glob("*.schema.json")}
+    for path in SCHEMA_ROOT.rglob("*.schema.json"):
+        schema = load_json(path)
+        for ref in refs(schema):
+            if ref.startswith("#"):
+                continue
+            target = urljoin(schema["$id"], ref).split("#", 1)[0]
+            assert target in shared, f"{path.name}: {ref}"
 
 
-def test_check_schemas_do_not_reference_each_other() -> None:
-    paths = sorted((SCHEMA_ROOT / "integrity" / "checks").glob("*.schema.json"))
-    check_paths = [path for path in paths if path.name != "registry.schema.json"]
-    for path in check_paths:
-        text = path.read_text()
-        for other in check_paths:
-            if other != path:
-                assert other.name not in text
+@pytest.mark.parametrize("payload", PAYLOADS)
+def test_the_envelope_accepts_any_payload_object(payload: str) -> None:
+    """The envelope checks only that a payload is an object. Its evaluator validates the rest."""
+    request = load_json(EXAMPLES / "descriptor" / "scenario-with-icon" / "request.json")
+    result = load_json(EXAMPLES / "descriptor" / "scenario-with-icon" / "result.json")
+    arbitrary = {"not_a_contract_field": [1, {"nested": "value"}], "steps": "anything"}
+    for schema, document in ((request_schema(), request), (result_schema(), result)):
+        document = json.loads(json.dumps(document))
+        document.pop("scenario")
+        document[payload] = arbitrary
+        assert_valid(schema, document)
+        document[payload] = {}
+        assert_valid(schema, document)
+        for not_an_object in ("text", [arbitrary], 1, None):
+            document[payload] = not_an_object
+            assert_invalid(schema, document)
+
+
+def test_a_document_carries_at_most_one_payload() -> None:
+    request = load_json(EXAMPLES / "descriptor" / "scenario-with-icon" / "request.json")
+    result = load_json(EXAMPLES / "descriptor" / "scenario-with-icon" / "result.json")
+    for schema, document in ((request_schema(), request), (result_schema(), result)):
+        both = json.loads(json.dumps(document))
+        both["integrity"] = {}
+        assert_invalid(schema, both)
 
 
 @pytest.mark.parametrize(
@@ -97,7 +119,7 @@ def test_example_validates_against_the_envelope(example: Path) -> None:
     assert result["inputs"] == request["inputs"]
     payload = payload_key(request)
     assert payload in result
-    other = "scenario" if payload == "integrity" else "integrity"
+    other = next(key for key in PAYLOADS if key != payload)
     assert other not in request
     assert other not in result
     assert request["timestamps"]["requested_at"] <= result["timestamps"]["started_at"]
@@ -116,188 +138,10 @@ def test_embedded_inputs_match_their_hashes(example: Path) -> None:
             assert ref["sha256"] == digest
 
 
-def test_integrity_results_have_no_robot_verdict_shape() -> None:
-    for example in example_dirs():
-        result = load_json(example / "result.json")
-        if "integrity" not in result:
-            continue
-        keys = set(walk_keys(result["integrity"]))
-        assert keys.isdisjoint(ROBOT_KEYS)
-        tokens = set(walk_strings(result["integrity"]))
-        assert tokens.isdisjoint(ROBOT_TOKENS)
-        for text in walk_strings(result["integrity"]):
-            assert K_OF_N.search(text) is None
-
-
-def test_integrity_run_uses_success_and_percentage() -> None:
-    for example in example_dirs():
-        result = load_json(example / "result.json")
-        if "integrity" not in result:
-            continue
-        request = load_json(example / "request.json")
-        payload = result["integrity"]
-        planned = [item["id"] for item in request["integrity"]["manifest"]["planned_trials"]]
-        evidence_ids = [trial["id"] for trial in request["integrity"]["trials"]]
-        assert len(planned) == len(set(planned))
-        assert len(evidence_ids) == len(set(evidence_ids))
-        assert set(evidence_ids) <= set(planned)
-        assert [trial["id"] for trial in payload["trials"]] == planned
-        checks = payload["checks"]
-        assert len({check["id"] for check in checks}) == len(checks)
-        expected_run = run_summary(request["integrity"]["manifest"]["id"], checks)
-        assert payload["run"] == expected_run
-        by_id = {entry["id"]: entry for entry in check_registry()}
-        for check in checks:
-            entry = by_id[check["id"]]
-            assert check["version"] in {entry["version"], *entry.get("previous_versions", [])}
-            assert_valid(load_json(ROOT / entry["schema"]), check)
-
-
-def test_registry_examples_validate_their_check_and_evidence() -> None:
-    for entry in check_registry():
-        schema = load_json(ROOT / entry["schema"])
-        for relative in entry["examples"]:
-            example = ROOT / relative
-            result = load_json(example / "result.json")
-            reported = [
-                check for check in result["integrity"]["checks"] if check["id"] == entry["id"]
-            ]
-            assert len(reported) == 1
-            assert_valid(schema, reported[0])
-            evidence_schema = schema.get("$defs", {}).get("evidence")
-            evidence = load_json(example / "request.json")["integrity"].get("evidence", {})
-            if evidence_schema is None:
-                assert entry["id"] not in evidence
-            else:
-                assert_valid(evidence_schema, evidence[entry["id"]])
-
-
-def test_integrity_schema_rejects_a_robot_verdict() -> None:
-    schema = result_schema()
-    document = load_json(EXAMPLES / "integrity" / "clean" / "result.json")
-    with_verdict = json.loads(json.dumps(document))
-    with_verdict["integrity"]["verdict"] = "PASS"
-    assert_invalid(schema, with_verdict)
-    with_grade = json.loads(json.dumps(document))
-    with_grade["integrity"]["run"]["grade"] = "FAIL"
-    assert_invalid(schema, with_grade)
-    with_scenario = json.loads(json.dumps(document))
-    with_scenario["scenario"] = {"trial_id": "trial-01", "steps": []}
-    assert_invalid(schema, with_scenario)
-    with_category = json.loads(json.dumps(document))
-    with_category["integrity"]["checks"][0]["findings"] = [
-        {
-            "category": "pass",
-            "classification": "test_system",
-            "summary": "Robot verdict stored as a finding.",
-        }
-    ]
-    with_category["integrity"]["checks"][0]["success"] = False
-    with_category["integrity"]["run"]["success"] = False
-    with_category["integrity"]["run"]["test_system_status"] = "ERROR"
-    with_category["integrity"]["run"]["conclusion"] = "INCONCLUSIVE"
-    with_category["integrity"]["run"]["percentage"] = 0
-    assert_invalid(schema, with_category)
-
-
-def test_scenario_schema_rejects_an_integrity_payload() -> None:
-    schema = result_schema()
-    document = load_json(EXAMPLES / "scenario" / "graded" / "result.json")
-    mixed = json.loads(json.dumps(document))
-    mixed["integrity"] = {"run": {"success": True}}
-    assert_invalid(schema, mixed)
-    missing_reason = json.loads(json.dumps(document))
-    missing_reason["scenario"]["steps"][0]["verdict"] = "NOT_EVALUATED"
-    assert_invalid(schema, missing_reason)
-
-
-def test_clean_run_reports_successful_checks() -> None:
-    result = load_json(EXAMPLES / "integrity" / "clean" / "result.json")
-    checks = {check["id"]: check for check in result["integrity"]["checks"]}
-    assert set(checks) == {"completeness", "pins", "same-input-agreement"}
-    for check in checks.values():
-        assert check["success"] is True
-        assert check["percentage"] == 100
-        assert check["findings"] == []
-    assert result["integrity"]["run"]["success"] is True
-    assert result["integrity"]["run"]["percentage"] == 100
-
-
-def test_envelope_rejects_unregistered_ids_and_verdict_categories() -> None:
-    schema = result_schema()
-    document = load_json(EXAMPLES / "integrity" / "clean" / "result.json")
-    unknown = json.loads(json.dumps(document))
-    unknown["integrity"]["checks"][0]["id"] = "timing"
-    assert_invalid(schema, unknown)
-    for category in ("robot-fail", "failure", "success"):
-        bad = json.loads(json.dumps(document))
-        bad["integrity"]["checks"][0]["success"] = False
-        bad["integrity"]["checks"][0]["percentage"] = 0
-        bad["integrity"]["checks"][0]["findings"] = [
-            {
-                "category": category,
-                "classification": "test_system",
-                "summary": "A verdict word used as a category.",
-                "trial_id": "trial-01",
-            }
-        ]
-        bad["integrity"]["run"] = {
-            "id": bad["integrity"]["run"]["id"],
-            "test_system_status": "ERROR",
-            "conclusion": "INCONCLUSIVE",
-            "success": False,
-            "percentage": 0,
-        }
-        assert_invalid(schema, bad)
-
-
-def test_run_status_follows_check_success() -> None:
-    schema = result_schema()
-    clean = load_json(EXAMPLES / "integrity" / "clean" / "result.json")
-    failed = json.loads(json.dumps(clean))
-    failed["integrity"]["checks"][0]["success"] = False
-    failed["integrity"]["checks"][0]["percentage"] = 0
-    failed["integrity"]["checks"][0]["findings"] = [
-        {
-            "category": "missing-recording",
-            "classification": "test_system",
-            "summary": "The recording is missing.",
-            "trial_id": "trial-01",
-        }
-    ]
-    assert_invalid(schema, failed)
-    variation = load_json(
-        EXAMPLES / "integrity" / "same-input-agreement" / "robot-variation" / "result.json"
-    )
-    marked_failed = json.loads(json.dumps(variation))
-    marked_failed["integrity"]["run"] = {
-        "id": variation["integrity"]["run"]["id"],
-        "test_system_status": "ERROR",
-        "conclusion": "INCONCLUSIVE",
-        "success": False,
-        "percentage": 0,
-    }
-    assert_invalid(schema, marked_failed)
-    low_percentage = json.loads(json.dumps(variation))
-    low_percentage["integrity"]["checks"][0]["percentage"] = 40
-    assert_invalid(schema, low_percentage)
-
-
-def test_evidence_cannot_hold_a_verdict() -> None:
-    schema = request_schema()
-    document = load_json(EXAMPLES / "integrity" / "ci-publisher" / "request.json")
-    bad = json.loads(json.dumps(document))
-    bad["integrity"]["evidence"]["verdict"] = {"PASS": True}
-    assert_invalid(schema, bad)
-    nested = json.loads(json.dumps(document))
-    nested["integrity"]["evidence"]["ci-publisher"]["verdict"] = "PASS"
-    assert_invalid(schema, nested)
-
-
 def test_a_2_0_consumer_accepts_a_later_minor_with_unknown_fields_and_payloads() -> None:
     from validate_contract import consumer_accepts, validate_document
 
-    clean = load_json(EXAMPLES / "integrity" / "clean" / "result.json")
+    clean = load_json(EXAMPLES / "descriptor" / "integrity-with-icon" / "result.json")
     with_field = json.loads(json.dumps(clean))
     with_field["format"] = "livingproof-evaluator-result/2.1.0"
     with_field["future_field"] = {"note": "ignored by a 2.0 consumer"}
@@ -321,19 +165,9 @@ def test_a_2_0_consumer_accepts_a_later_minor_with_unknown_fields_and_payloads()
 def test_a_1_x_document_is_not_a_2_0_document() -> None:
     from validate_contract import consumer_accepts
 
-    clean = load_json(EXAMPLES / "integrity" / "clean" / "result.json")
+    clean = load_json(EXAMPLES / "descriptor" / "integrity-with-icon" / "result.json")
     old = json.loads(json.dumps(clean))
     old["format"] = "livingproof-evaluator-result/1.4.0"
     old["evaluator"]["kind"] = "integrity"
     assert consumer_accepts(old) is False
     assert schema_errors(result_schema(), old)
-
-
-def test_design_note_opens_with_the_growth_principle() -> None:
-    text = (ROOT / "docs" / "run-integrity.md").read_text()
-    opening, _rest = text.split("##", 1)
-    assert "Run integrity grows one check at a time." in opening
-    assert "the run that would have caught it." in opening
-    assert "livingproof-evaluator-run-integrity" in text
-    assert "HTTP 404" in text
-    assert "robot-variation" in text

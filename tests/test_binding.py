@@ -163,7 +163,7 @@ def test_pinning_is_left_to_verification_100() -> None:
 
 def test_the_merged_bound_list_matches_the_scenario_request_shape() -> None:
     """The scenario request already carries `binding.bound_observables`; this is that list."""
-    request = load_json(EXAMPLES / "scenario" / "graded" / "request.json")
+    request = load_json(EXAMPLES / "descriptor" / "scenario-with-icon" / "request.json")
     shape = request["scenario"]["binding"]
     assert set(shape) == {"bound_observables"}
     assert isinstance(load_json(MERGED)["bound_observables"], list)
@@ -243,15 +243,14 @@ def test_the_schema_observable_list_is_exactly_the_vocabulary_terms() -> None:
 def test_no_example_step_states_the_fall_threshold_relative_to_nominal() -> None:
     """The spec grades the absolute fall_height; nominal is reference only (PR 52)."""
     checked = 0
-    paths = [*(EXAMPLES / "scenario").rglob("*.json"), *(EXAMPLES / "descriptor").rglob("*.json")]
-    for path in sorted(paths):
+    for path in sorted((EXAMPLES / "descriptor").rglob("*.json")):
         text = path.read_text()
         assert "60%" not in text and "of nominal" not in text, str(path.relative_to(ROOT))
         for step in load_json(path).get("scenario", {}).get("scenario", {}).get("steps", []):
             if step.get("observable") == "base_height":
                 assert step["text"] == "the base height stays above the fall height", path
                 checked += 1
-    assert checked >= 3
+    assert checked >= 2
 
 
 def _each_kind():
