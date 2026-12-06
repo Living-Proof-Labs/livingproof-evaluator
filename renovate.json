@@ -1,5 +1,24 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Inherits the shared policy: internal releases on the next bot run, external updates weekly, automerge off. Local manager and lock-maintenance choices are preserved.",
-  "extends": ["github>Living-Proof-Labs/collaboration-guidelines:renovate-preset#v9.18.6"]
+  "description": "Inherits the shared policy: internal releases on the next bot run, external updates weekly, automerge off. Local manager and lock-maintenance choices are preserved. enabledManagers repeats the preset's managers and adds pep621, so Renovate updates pyproject.toml declarations and uv.lock.",
+  "extends": ["github>Living-Proof-Labs/collaboration-guidelines:renovate-preset#v9.21.2"],
+  "enabledManagers": [
+    "renovate-config",
+    "github-actions",
+    "dockerfile",
+    "docker-compose",
+    "npm",
+    "pip-compile",
+    "custom.regex",
+    "pep621"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The demo lock's reporter release: tag and its commit (issue 164).",
+      "managerFilePatterns": ["/^demo/verifications/[^/]+\\.lock\\.json$/"],
+      "matchStrings": ["\"repository\": \"(?<depName>Living-Proof-Labs/livingproof-capability-report)\",\\s*\"tag\": \"(?<currentValue>v\\d+\\.\\d+\\.\\d+)\",\\s*\"commit\": \"(?<currentDigest>[0-9a-f]{40})\""],
+      "datasourceTemplate": "github-tags"
+    }
+  ]
 }

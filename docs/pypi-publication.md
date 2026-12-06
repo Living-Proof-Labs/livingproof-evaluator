@@ -1,9 +1,12 @@
 # Evaluator PyPI publication
 
 The GitHub package release remains independent of PyPI, demos and Pages.
-After a successful protected-main Verify run, a separate relay confirms the
-original GitHub publication job and its public-download step in that exact run
-attempt. It dispatches the same repository's PyPI workflow. The receiver
+After a protected-main Verify run that succeeded or failed (never cancelled or
+skipped), a separate relay confirms that the release and publication jobs
+(`release / release / release` and `release / publish`) succeeded, and the
+original GitHub publication job's public-download step, in that exact run
+attempt. A failure elsewhere in the run, such as the docs deploy guard refusing
+because main has moved, therefore does not keep a published release off PyPI. It dispatches the same repository's PyPI workflow. The receiver
 repeats those checks, verifies the immutable tag and GitHub asset checksums,
 and compares the original wheel and sdist with the tagged modules, schemas
 and packaging metadata. It does not rebuild the files to be uploaded.
