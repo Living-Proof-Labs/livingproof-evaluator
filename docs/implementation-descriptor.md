@@ -78,6 +78,8 @@ The Run Integrity example maps `2` to `refused`. That mapping belongs to that im
 
 An implementation whose arguments name `{result}` writes one result file. Its `grading` is usually `none`, as in the Run Integrity and advisory examples. `{media_dir}` may appear only in a conditional whose `if` is `media_dir`. It has no `media` run, and it rejects `{thresholds}`, `{result_dir}`, and the `{specs_root}` and `{worlds_root}` conditionals.
 
+Only an implementation whose arguments name `{result_dir}` may declare a `media` run, whatever its `grading`. This is the same rule as for `{thresholds}`, `{specs_root}` and `{worlds_root}`, and it names no evaluator. It was accepted for 2.0.0 in [Rivet's ruling on PR 150](https://github.com/Living-Proof-Labs/livingproof-evaluator/pull/150#issuecomment-7456590622). The refusal is the `result-file-media-run.json` invalid example.
+
 The result contract for the advisory payload is in [advisory](advisory.md).
 
 ## Scenario
