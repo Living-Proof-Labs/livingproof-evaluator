@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Pull requests build a read-only preview. A verified current-main push releases first,
-# then runs the demo and builds the manual from the release's tag and commit (#109),
+# then builds the manual from the release's tag and commit (#109),
 # and deploys that manual separately with the existing Pages permissions.
 # The verify job runs in the released shared Living Proof development image, pinned by digest,
 # with Task 3.54.0 and uv from that image, running the same `task setup` and `task verify`
@@ -117,36 +117,12 @@ jobs:
     permissions:
       contents: read
     uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@d8192d8af6d671de422b9ea2ae0105ab43bf877f # v9.21.3
-  demo-run:
-    name: Demo run with mock evaluators
-    # Demo data from mock evaluators (#98): one Unitree G1 stock MuJoCo hallway trial,
-    # declaring only this repository's two mock evaluators at the commit under test.
-    # Pull requests only. A main push runs demo-run-release after the release instead (#109).
-    # Off until capability-verifier 438 ships and the Action reads the 2.x contract:
-    # https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/182
-    if: false
-    # capability-verifier's comment job declares pull-requests: write.
-    # With comment left false it never writes.
-    permissions:
-      contents: read
-      pull-requests: write
-    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@581960fd5fc61380801d1101023d97040f4c7e92 # v6.3.8
-    with:
-      definitions: demo/verifications/*.toml
-      repository: Living-Proof-Labs/livingproof-unitree-g1
-      # The peeled commit of livingproof-unitree-g1 v2.3.34, as the definition's lock records.
-      ref: d554c8243a12849dc7fe8acc1921bb3d4e5239a7
-      artifact-name: demo-verification-report
-      evaluators: |
-        - Living-Proof-Labs/livingproof-evaluator@${{ github.event.pull_request.head.sha }}/mock/mock-evaluator-a.json
-        - Living-Proof-Labs/livingproof-evaluator@${{ github.event.pull_request.head.sha }}/mock/mock-evaluator-b.json
   manual:
     # Pull request preview from the candidate. A main push builds manual-release instead (#109).
-    needs: [version, demo-run]
+    needs: [version]
     if: >-
       !cancelled() &&
       github.event_name == 'pull_request' &&
-      needs.demo-run.result == 'success' &&
       (needs.version.result == 'success' ||
        (github.base_ref != 'main' && needs.version.result == 'skipped'))
     permissions:
@@ -157,20 +133,19 @@ jobs:
       commit: ${{ needs.version.outputs.commit || github.event.pull_request.head.sha }}
       run: ${{ needs.version.outputs.run-id || github.run_id }}
       attempt: ${{ needs.version.outputs.run-attempt || github.run_attempt }}
-      demo-reports-artifact: demo-verification-report
   verification-gate:
     name: Repository verification gate
     # Always runs, so a failed or cancelled job still reports this required check.
     # Only the skips listed per event in ALLOWED_SKIPS pass; every other job must succeed.
     # Adding a verification job to this workflow requires adding it to `needs` here.
     if: always()
-    needs: [verify, version]
+    needs: [verify, version, manual]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
     env:
       NEEDS_JSON: ${{ toJSON(needs) }}
-      ALLOWED_SKIPS: '{"merge_group": ["version", "demo-run", "manual"], "push": ["version", "demo-run", "manual"]}'
+      ALLOWED_SKIPS: '{"merge_group": ["version", "manual"], "push": ["version", "manual"]}'
     steps:
       - name: Require complete successful verification evidence
         run: |
@@ -205,35 +180,13 @@ jobs:
     permissions:
       contents: write
     uses: ./.github/workflows/release.yml
-  demo-run-release:
-    name: Demo run with mock evaluators on the release
-    # Release-first (#109): after `release` has tagged the commit, the mocks are declared
-    # at that release tag. `ref` stays the G1 robot's commit, as in the pull request run.
-    needs: release
-    # Off until capability-verifier 438 ships and the Action reads the 2.x contract:
-    # https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/182
-    if: false
-    permissions:
-      contents: read
-      pull-requests: write
-    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@581960fd5fc61380801d1101023d97040f4c7e92 # v6.3.8
-    with:
-      definitions: demo/verifications/*.toml
-      repository: Living-Proof-Labs/livingproof-unitree-g1
-      # The peeled commit of livingproof-unitree-g1 v2.3.34, as the definition's lock records.
-      ref: d554c8243a12849dc7fe8acc1921bb3d4e5239a7
-      artifact-name: demo-verification-report
-      evaluators: |
-        - Living-Proof-Labs/livingproof-evaluator@${{ needs.release.outputs.git-tag }}/mock/mock-evaluator-a.json
-        - Living-Proof-Labs/livingproof-evaluator@${{ needs.release.outputs.git-tag }}/mock/mock-evaluator-b.json
   manual-release:
-    # Release-first (#109): the manual for the release's version and commit, with its demo run.
-    needs: [release, demo-run-release]
+    # Release-first (#109): the manual for the release's version and commit.
+    needs: [release]
     if: >-
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
       needs.release.result == 'success' &&
-      needs.demo-run-release.result == 'success' &&
       needs.release.outputs.published == 'true' &&
       needs.release.outputs.version != '' &&
       needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
@@ -246,7 +199,6 @@ jobs:
       commit: ${{ needs.release.outputs.commit }}
       run: ${{ github.run_id }}
       attempt: ${{ github.run_attempt }}
-      demo-reports-artifact: demo-verification-report
   deploy-manual:
     needs: [release, manual-release]
     if: >-
