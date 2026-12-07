@@ -18,7 +18,7 @@ It does not implement a particular evaluator, hold Gherkin step definitions, or 
 
 ## Status
 
-The shared envelope and the descriptor are published here as schemas, examples, and tests. The fixtures are example data. The hallway observable vocabulary is published as a schema, a fixture and a guide. The observation-binding format is published as a schema, three worked examples and a guide ([docs/observation-binding.md](docs/observation-binding.md)). There is no real evaluator implementation in this repository; [`mock/`](mock/) holds two plainly fake mock evaluators for the [demo reports](docs/demo-reports.md). The agreed design is in the [Living Proof Evaluator Skill — Feature Proposal](https://app.notion.com/p/414e1aa44c2981e0b8b2fcb28f47ea40).
+The shared envelope and the descriptor are published here as schemas, examples, and tests. The fixtures are example data. The hallway observable vocabulary is published as a schema, a fixture and a guide. The observation-binding format is published as a schema, three worked examples and a guide ([docs/observation-binding.md](docs/observation-binding.md)). There is no real evaluator implementation in this repository; [`mock/`](mock/) holds two plainly fake mock evaluators. The agreed design is in the [Living Proof Evaluator Skill — Feature Proposal](https://app.notion.com/p/414e1aa44c2981e0b8b2fcb28f47ea40).
 
 ### Python contract package
 

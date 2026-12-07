@@ -181,12 +181,9 @@ def test_verify_permissions_are_unchanged() -> None:
         {"contents": "read"},
         {"contents": "read", "checks": "write"},
         {"contents": "read"},
-        # demo-run: capability-verifier's comment job declares it; comment stays off (#98).
-        {"contents": "read", "pull-requests": "write"},
         {"contents": "read"},
         {"contents": "write"},
-        # demo-run-release and manual-release run after the release (#109).
-        {"contents": "read", "pull-requests": "write"},
+        # manual-release runs after the release (#109).
         {"contents": "read"},
         {"contents": "read", "pages": "write", "id-token": "write"},
     ]

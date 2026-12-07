@@ -1,6 +1,0 @@
-# demo-run and demo-run-release are switched off with `if: false` until #182:
-# https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/182
-paths:
-  .github/workflows/verify.yml:
-    ignore:
-      - 'constant expression "false" in condition'

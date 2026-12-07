@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Mock evaluators and their demo reports site (issue 98).
+"""Mock evaluators (issue 98).
 
-Two plainly fake advisory evaluators write card information only. The released
-Reports Action runs them on one G1 hallway run. Pull requests build the site as a
-check; only a released main push deploys it inside the sealed manual.
+Two plainly fake advisory evaluators write card information only.
 """
 
 from __future__ import annotations
@@ -22,10 +20,8 @@ from support import ROOT, SCHEMA_ROOT, load_json, schema_errors
 
 MOCKS = {"a": "Mock Evaluator A", "b": "Mock Evaluator B"}
 LABEL = "demo data from mock evaluators"
-ACTION = "Living-Proof-Labs/verification-reports-action"
 VERIFY = ROOT / ".github/workflows/verify.yml"
 MANUAL = ROOT / ".github/workflows/manual.yml"
-DEMO_DOC = ROOT / "docs/demo-reports.md"
 
 
 def descriptor(name: str) -> dict:
@@ -130,56 +126,10 @@ def test_mock_refuses_an_observation_that_does_not_match_its_digest(tmp_path):
     assert not out.exists()
 
 
-def _action_pins() -> set[str]:
-    text = VERIFY.read_text() + MANUAL.read_text()
-    return set(re.findall(rf"uses: {ACTION}/[\w./-]+@([0-9a-f]{{40}})", text))
-
-
-@pytest.mark.skip(
-    reason="Demo jobs are off until #182: https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/182"
-)
-def test_demo_run_uses_the_released_action_with_only_the_mocks():
-    demo = job(VERIFY, "demo-run")
-    assert re.search(rf"uses: {ACTION}/\.github/workflows/report\.yml@[0-9a-f]{{40}} # ", demo)
-    assert len(_action_pins()) == 1, "report.yml and site must use one Action commit"
-    commit = "${{ github.event.pull_request.head.sha }}"
-    declared = re.findall(r"^\s+- (Living-Proof-Labs/.+)$", demo, re.MULTILINE)
-    assert declared == [
-        f"Living-Proof-Labs/livingproof-evaluator@{commit}/mock/mock-evaluator-{name}.json"
-        for name in sorted(MOCKS)
-    ]
-    assert "repository: Living-Proof-Labs/livingproof-unitree-g1" in demo
-    assert re.search(r"^      ref: [0-9a-f]{40}$", demo, re.MULTILINE)
-    assert "comment:" not in demo
-    gate = job(VERIFY, "verification-gate")
-    assert re.search(r"needs: \[[^\]]*\bdemo-run\b", gate)
-    assert re.search(r"needs: \[[^\]]*\bdemo-run\b", job(VERIFY, "manual"))
-
-
-def test_pull_requests_build_the_demo_site_and_only_a_released_main_push_deploys():
-    assert re.search(r"demo-reports-artifact: \S+", job(VERIFY, "manual"))
-    build = MANUAL.read_text()
-    site_at = build.index(f"uses: {ACTION}/site@")
-    site = build[site_at : build.index("\n      - ", site_at)]
-    assert "output-dir: artifacts/manual/html/demo-reports" in site
-    assert "reset-history: 'true'" in site
-    assert "upload-artifact: 'false'" in site
-    # Added after the manual checks, so they never see the reports pages, and sealed with it.
-    assert build.index("run: task manual:verify") < site_at < build.index("id: seal")
-    text = VERIFY.read_text()
-    assert text.count("pages: write") == 1
-    assert "pages: write" in job(VERIFY, "deploy-manual")
+def test_only_a_released_main_push_deploys_the_manual():
+    assert VERIFY.read_text().count("pages: write") == 1
     deploy = job(VERIFY, "deploy-manual")
+    assert "pages: write" in deploy
     assert "github.event_name == 'push'" in deploy
     assert "github.ref == 'refs/heads/main'" in deploy
     assert "needs.release.outputs.published == 'true'" in deploy
-
-
-def test_the_manual_links_the_plainly_labelled_demo_site():
-    text = DEMO_DOC.read_text()
-    assert LABEL in text.lower()
-    assert "https://docs.livingprooflabs.com/livingproof-evaluator/demo-reports/" in text
-    for title in MOCKS.values():
-        assert title in text
-    nav = (ROOT / "tools/manual/mkdocs.yml").read_text()
-    assert "  - Demo reports: docs/demo-reports.md\n" in nav

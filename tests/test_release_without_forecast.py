@@ -15,7 +15,7 @@ import re
 from test_mock_evaluators import VERIFY, job
 
 RELEASE_WORKFLOW = VERIFY.parent / "release.yml"
-POST_RELEASE = ["release", "demo-run-release", "manual-release", "deploy-manual"]
+POST_RELEASE = ["release", "manual-release", "deploy-manual"]
 
 
 def _runs(expr: str, context: dict) -> bool:
