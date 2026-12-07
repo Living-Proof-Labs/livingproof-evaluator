@@ -58,7 +58,7 @@ jobs:
     # The released shared Living Proof development image supplies Python, uv and Task. Root owns
     # the files it writes to the runner's workspace, and every step runs in the image.
     container:
-      image: ghcr.io/living-proof-labs/livingproof:2.9.6-development@sha256:77fbc612137448972f0cd793bf29b9092a561ac4c11ef39c7fcd99a6f4a8245d
+      image: ghcr.io/living-proof-labs/livingproof:4.0.2-development@sha256:155e246a5f6a0d9c753c96e54d361d0fb2698aa72e995f74dfbff62bc0fba286
       options: --user root
     timeout-minutes: 10
     permissions:
