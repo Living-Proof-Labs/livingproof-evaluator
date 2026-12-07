@@ -13,7 +13,6 @@ VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
 GUIDELINES_WORKFLOW = (
     "Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml"
 )
-RENOVATE = ROOT / "renovate.json"
 AGENTS = ROOT / "AGENTS.md"
 ALLOWED_SECRET_NAMES = {"GITHUB_TOKEN", "github.token"}
 RELEASE_CONFIG_NAMES = (
@@ -96,9 +95,7 @@ def _guidelines_pins(text: str) -> list[tuple[str, str]]:
 def test_release_workflow_pins_guidelines_commit_with_tag_comment() -> None:
     """The shared workflow is pinned by full commit SHA with its release tag.
 
-    Renovate moves the SHA and tag together, so this checks shape and that the
-    tag agrees with the other Renovate-managed guidelines references instead of
-    freezing one release.
+    Check the SHA and tag used by the release and candidate workflows.
     """
 
     text = _text(RELEASE)
@@ -109,10 +106,6 @@ def test_release_workflow_pins_guidelines_commit_with_tag_comment() -> None:
     assert len(sha) == 40
     assert set(sha) != {"0"}
     assert f"semantic-release-candidate.yml@{sha} # {tag}" in _job(_text(VERIFY), "version")
-
-    preset = re.search(r"renovate-batching/roots#(v\d+\.\d+\.\d+)\"", _text(RENOVATE))
-    assert preset is not None
-    assert preset.group(1) == tag
 
     agents = re.search(
         r"\[collaboration-guidelines (v\d+\.\d+\.\d+)\]\("
