@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "Inherits the shared root schedule for routine internal updates and preserves the local managers. enabledManagers repeats the preset's managers and adds pep621, so Renovate updates pyproject.toml declarations and uv.lock.",
-  "extends": ["github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/roots#v9.21.2"],
+  "extends": ["github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/roots#v9.21.3"],
   "enabledManagers": [
     "renovate-config",
     "github-actions",

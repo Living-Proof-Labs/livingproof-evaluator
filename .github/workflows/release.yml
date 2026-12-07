@@ -41,7 +41,7 @@ jobs:
       github.ref_protected
     permissions:
       contents: write
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@4965549f1a7ca9bbd22dc879171ff363c7d6a628 # v9.21.2
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml@d8192d8af6d671de422b9ea2ae0105ab43bf877f # v9.21.3
     with:
       draft-release: true
   package:
@@ -58,7 +58,7 @@ jobs:
     # The released shared Living Proof development image supplies Python, uv and Task. Root owns
     # the files it writes to the runner's workspace, and every step runs in the image.
     container:
-      image: ghcr.io/living-proof-labs/livingproof:2.9.2-development@sha256:a3290a975966ed8fbee5c496c9070858490ff25a946e62f694b723d0940f1d2a
+      image: ghcr.io/living-proof-labs/livingproof:2.9.4-development@sha256:3725bb06bbb0c888b87c4073d398985a60bf87131300f207b85d6bc740739be5
       options: --user root
     timeout-minutes: 10
     permissions:
@@ -116,7 +116,7 @@ jobs:
         working-directory: dist
         run: sha256sum --strict -c SHA256SUMS
       - name: Attach assets, publish draft release, and verify public downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@4965549f1a7ca9bbd22dc879171ff363c7d6a628 # v9.21.2
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@d8192d8af6d671de422b9ea2ae0105ab43bf877f # v9.21.3
         with:
           asset-policy: strict
           tag: ${{ needs.release.outputs.git-tag }}
