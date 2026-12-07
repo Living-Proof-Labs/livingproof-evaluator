@@ -28,7 +28,6 @@ nav:
   - Start here: index.md
   - Guides:
       - Repository overview: overview.md
-      - Run integrity: docs/run-integrity.md
       - Evaluator descriptor: docs/evaluator-descriptor.md
       - Implementation descriptor: docs/implementation-descriptor.md
       - Advisory: docs/advisory.md

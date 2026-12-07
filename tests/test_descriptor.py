@@ -64,13 +64,13 @@ def test_descriptor_examples_are_strictly_valid() -> None:
     for name, (kind, has_icon) in specs.items():
         result = load_json(DESCRIPTOR_EXAMPLES / name / "result.json")
         request = load_json(DESCRIPTOR_EXAMPLES / name / "request.json")
-        assert result["format"] == "livingproof-evaluator-result/1.1.0"
-        assert request["format"] == "livingproof-evaluator-request/1.0.0"
+        assert result["format"] == "livingproof-evaluator-result/2.0.0"
+        assert request["format"] == "livingproof-evaluator-request/2.0.0"
         assert "descriptor" not in request
         assert validate_document(result) == []
         assert validate_document(request) == []
         descriptor = result["descriptor"]
-        assert result["evaluator"]["kind"] == kind
+        assert kind in result and "kind" not in result["evaluator"]
         assert descriptor["kind"] != kind
         assert descriptor["title"] == result["evaluator"]["display_name"]
         assert descriptor["version"] == result["evaluator"]["version"]
@@ -106,32 +106,25 @@ def test_descriptor_fixtures_are_labelled_example_data() -> None:
         assert name in text
 
 
-def test_existing_1_0_results_stay_valid_without_a_descriptor() -> None:
+def test_results_with_a_payload_stay_valid_without_a_descriptor() -> None:
+    checked = 0
     for example in example_dirs():
-        if "descriptor" in example.parts or example.name == "all-not-applicable":
-            continue  # all-not-applicable is new at result format 1.2.0 (#38)
         result = load_json(example / "result.json")
-        if result["format"] != "livingproof-evaluator-result/1.0.0":
-            continue  # graded-with-details is new at result format 1.4.0 (#95)
-        assert result["format"] == "livingproof-evaluator-result/1.0.0"
-        assert "descriptor" not in result
+        if not {"scenario", "integrity"} & set(result):
+            continue
+        result.pop("descriptor", None)
         assert validate_document(result) == []
         assert consumer_accepts(result) is True
+        checked += 1
+    assert checked >= 5
 
 
-def test_format_1_1_without_a_descriptor_stays_valid() -> None:
-    document = load_json(EXAMPLES / "integrity" / "clean" / "result.json")
-    document["format"] = "livingproof-evaluator-result/1.1.0"
-    assert "descriptor" not in document
-    assert validate_document(document) == []
-    assert consumer_accepts(document) is True
-
-
-def test_a_1_0_format_rejects_a_descriptor_and_a_1_0_consumer_drops_it() -> None:
+def test_a_1_x_format_is_refused_even_with_a_descriptor() -> None:
     document = _scenario_with_icon()
-    document["format"] = "livingproof-evaluator-result/1.0.0"
+    document["format"] = "livingproof-evaluator-result/1.1.0"
+    document["evaluator"]["kind"] = "scenario"
     assert validate_document(document)
-    assert consumer_accepts(document) is True
+    assert consumer_accepts(document) is False
 
 
 def test_a_request_rejects_a_descriptor() -> None:
@@ -140,7 +133,7 @@ def test_a_request_rejects_a_descriptor() -> None:
     assert validate_document(request)
 
 
-def test_a_1_0_consumer_drops_a_descriptor_including_a_malicious_one() -> None:
+def test_a_2_0_consumer_refuses_a_malicious_descriptor_and_drops_unknown_fields() -> None:
     document = _scenario_with_icon()
     assert consumer_accepts(document) is True
     assert validate_document(document) == []
@@ -149,7 +142,10 @@ def test_a_1_0_consumer_drops_a_descriptor_including_a_malicious_one() -> None:
     malicious["descriptor"]["icon"] = _svg("<script>alert(1)</script>")
     malicious["evaluator"]["icon"] = malicious["descriptor"]["icon"]
     malicious["future_field"] = {"ignored": True}
-    assert consumer_accepts(malicious) is True
+    assert consumer_accepts(malicious) is False
+    benign = _copy(document)
+    benign["future_field"] = {"ignored": True}
+    assert consumer_accepts(benign) is True
     errors = validate_document(malicious)
     assert errors
     assert any("findings" in error and "text" in error for error in errors)
@@ -196,11 +192,13 @@ def test_omitted_title_applies_plain_text_to_display_name_and_publisher() -> Non
     present["evaluator"]["publisher"] = markup
     assert validate_document(present) == []
 
-    legacy = load_json(EXAMPLES / "scenario" / "graded" / "result.json")
-    assert legacy["format"] == "livingproof-evaluator-result/1.0.0"
-    legacy["evaluator"]["display_name"] = markup
-    legacy["evaluator"]["publisher"] = markup
-    assert validate_document(legacy) == []
+    bare = load_json(EXAMPLES / "descriptor" / "scenario-without-icon" / "result.json")
+    bare.pop("descriptor")
+    bare["evaluator"]["display_name"] = markup
+    bare["evaluator"]["publisher"] = markup
+    errors = validate_document(bare)
+    assert any("display_name" in error for error in errors)
+    assert any("publisher" in error for error in errors)
 
 
 def test_title_matches_the_display_name_and_is_not_suffixed_by_the_consumer() -> None:
@@ -235,7 +233,7 @@ def test_version_matches_the_envelope_version() -> None:
     assert any("version" in error for error in errors)
 
 
-def test_omitted_descriptor_icon_rechecks_evaluator_icon_on_later_results() -> None:
+def test_omitted_descriptor_icon_rechecks_evaluator_icon() -> None:
     bad = _svg("<script>alert(1)</script>")
     omitted = _scenario_with_icon()
     omitted["descriptor"].pop("icon")
@@ -248,10 +246,10 @@ def test_omitted_descriptor_icon_rechecks_evaluator_icon_on_later_results() -> N
     assert present["descriptor"]["icon"] == present["evaluator"]["icon"]
     assert validate_document(present) == []
 
-    legacy = load_json(EXAMPLES / "scenario" / "graded" / "result.json")
-    assert legacy["format"] == "livingproof-evaluator-result/1.0.0"
-    legacy["evaluator"]["icon"] = bad
-    assert validate_document(legacy) == []
+    bare = load_json(EXAMPLES / "descriptor" / "scenario-without-icon" / "result.json")
+    bare.pop("descriptor")
+    bare["evaluator"]["icon"] = bad
+    assert any("evaluator/icon" in error for error in validate_document(bare))
 
 
 def test_icon_matches_the_envelope_icon() -> None:

@@ -25,7 +25,7 @@ jobs:
     # The released shared Living Proof development image supplies Python, uv, Node and Task. Npm comes from setup-node below.
     # Root owns the files it writes to the runner's workspace, and every step runs in the image.
     container:
-      image: ghcr.io/living-proof-labs/livingproof:2.8.3-development@sha256:11cd5aee5ac4d5946afbb93ebc0b9ad375e8946542e05e9626dc79c7225f8641
+      image: ghcr.io/living-proof-labs/livingproof:2.9.2-development@sha256:a3290a975966ed8fbee5c496c9070858490ff25a946e62f694b723d0940f1d2a
       options: --user root
     timeout-minutes: 10
     permissions:
@@ -116,19 +116,21 @@ jobs:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@f5b701c5d4dcad7c51f48bc8b4e5544e04a5b7d0 # v9.21.0
+    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@4965549f1a7ca9bbd22dc879171ff363c7d6a628 # v9.21.2
   demo-run:
     name: Demo run with mock evaluators
     # Demo data from mock evaluators (#98): one Unitree G1 stock MuJoCo hallway trial,
     # declaring only this repository's two mock evaluators at the commit under test.
     # Pull requests only. A main push runs demo-run-release after the release instead (#109).
-    if: github.event_name == 'pull_request'
+    # Off until capability-verifier 438 ships and the Action reads the 2.x contract:
+    # https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/182
+    if: false
     # capability-verifier's comment job declares pull-requests: write.
     # With comment left false it never writes.
     permissions:
       contents: read
       pull-requests: write
-    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@d3fee55f1690861c5f66077956cff5d473b2c011 # v5.0.0
+    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@581960fd5fc61380801d1101023d97040f4c7e92 # v6.3.8
     with:
       definitions: demo/verifications/*.toml
       repository: Living-Proof-Labs/livingproof-unitree-g1
@@ -162,7 +164,7 @@ jobs:
     # Only the skips listed per event in ALLOWED_SKIPS pass; every other job must succeed.
     # Adding a verification job to this workflow requires adding it to `needs` here.
     if: always()
-    needs: [verify, version, demo-run, manual]
+    needs: [verify, version]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}
@@ -208,18 +210,13 @@ jobs:
     # Release-first (#109): after `release` has tagged the commit, the mocks are declared
     # at that release tag. `ref` stays the G1 robot's commit, as in the pull request run.
     needs: release
-    if: >-
-      github.event_name == 'push' &&
-      github.ref == 'refs/heads/main' &&
-      needs.release.result == 'success' &&
-      needs.release.outputs.published == 'true' &&
-      needs.release.outputs.version != '' &&
-      needs.release.outputs.git-tag == format('v{0}', needs.release.outputs.version) &&
-      needs.release.outputs.commit == github.sha
+    # Off until capability-verifier 438 ships and the Action reads the 2.x contract:
+    # https://github.com/Living-Proof-Labs/livingproof-evaluator/issues/182
+    if: false
     permissions:
       contents: read
       pull-requests: write
-    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@d3fee55f1690861c5f66077956cff5d473b2c011 # v5.0.0
+    uses: Living-Proof-Labs/verification-reports-action/.github/workflows/report.yml@581960fd5fc61380801d1101023d97040f4c7e92 # v6.3.8
     with:
       definitions: demo/verifications/*.toml
       repository: Living-Proof-Labs/livingproof-unitree-g1

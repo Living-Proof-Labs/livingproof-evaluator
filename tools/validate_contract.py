@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Validate an evaluator request or result.
 
-The envelope schema checks the shared fields, rejects unknown check ids, and
-rejects verdict-like finding categories. Each integrity check is then validated
-against the schema named in schema/integrity/checks/registry.json. A 1.1 result
-may carry a descriptor. Strict validation applies that schema and the SVG
-subset. On a 1.1 or later result, an omitted descriptor title makes
-display_name and publisher follow the descriptor plain-text pattern, and an
-omitted descriptor icon is checked against the SVG subset.
-A consumer of major version 1 also accepts a later 1.minor document by
-ignoring an unknown kind and unknown fields, including the descriptor.
+The envelope schema checks the shared fields. A scenario or integrity payload
+only has to be an object here: each evaluator validates its own payload against
+its own schema. A result may carry a descriptor. Strict validation applies that schema and the SVG
+subset. An omitted descriptor title makes display_name and publisher follow the
+descriptor plain-text pattern, and an omitted descriptor icon is checked against
+the SVG subset. The envelope has no evaluator kind. The payload that is present
+decides which rules apply.
+A consumer of major version 2 also accepts a later 2.minor document by
+ignoring unknown fields.
 """
 
 from __future__ import annotations
@@ -28,18 +28,18 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import support as contract
 
-FORMAT = re.compile(r"^livingproof-evaluator-(request|result)/1\.(\d+)\.\d+$")
-KNOWN_KINDS = {"scenario", "integrity"}
-RESULT_KEYS = {"format", "evaluator", "inputs", "timestamps", "scenario", "integrity"}
-REQUEST_KEYS = RESULT_KEYS
-EVALUATOR_KEYS = {"id", "version", "kind", "execution", "display_name", "publisher", "icon"}
-# descriptor is a 1.1 field. It stays out of RESULT_KEYS so a 1.0 consumer drops it.
+FORMAT = re.compile(r"^livingproof-evaluator-(request|result)/2\.(\d+)\.\d+$")
+REQUEST_KEYS = {"format", "evaluator", "inputs", "timestamps", "scenario", "integrity"}
+RESULT_KEYS = REQUEST_KEYS | {"descriptor", "advisory"}
+EVALUATOR_KEYS = {"id", "version", "execution", "display_name", "publisher", "icon"}
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 CHILD_ELEMENTS = {"path", "circle", "rect", "line", "polyline", "polygon", "g"}
 ALLOWED_PAINT = {"currentColor", "none", "transparent"}
 ICON_MAX_BYTES = 8192
 _EXTERNAL_VALUE = re.compile(r"(?i)(?:url\s*\(|javascript:|data:|https?:|file:|blob:)")
-_LATER_RESULT = re.compile(r"^livingproof-evaluator-result/1\.[1-9][0-9]*\.(?:0|[1-9][0-9]*)$")
+_RESULT_FORMAT = re.compile(
+    r"^livingproof-evaluator-result/2\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$"
+)
 _PLAIN = re.compile(
     json.loads((ROOT / "schema" / "descriptor.schema.json").read_text())["$defs"]["plain"][
         "pattern"
@@ -51,71 +51,13 @@ def _errors(schema: dict, instance: object) -> list[str]:
     return contract.schema_errors(schema, instance)
 
 
-def dispatch_checks(document: dict) -> list[str]:
-    """Apply each integrity check's registry schema. Unknown ids are errors."""
-    if document.get("evaluator", {}).get("kind") != "integrity":
-        return []
-    payload = document.get("integrity")
-    if not isinstance(payload, dict):
-        return []
-    registry = {entry["id"]: entry for entry in contract.check_registry()}
-    errors: list[str] = []
-    for index, check in enumerate(payload.get("checks") or []):
-        if not isinstance(check, dict):
-            continue
-        entry = registry.get(check.get("id"))
-        if entry is None:
-            errors.append(f"checks/{index}: id {check.get('id')!r} is not in the registry")
-            continue
-        accepted = [entry["version"], *entry.get("previous_versions", [])]
-        if check.get("version") not in accepted:
-            errors.append(
-                f"checks/{index}: version {check.get('version')!r} does not match {entry['version']}"
-            )
-        schema = contract.load_json(ROOT / entry["schema"])
-        errors.extend(f"checks/{index}: {item}" for item in _errors(schema, check))
-    return errors
-
-
-def _inconclusive_with_applicable_errors(document: dict) -> list[str]:
-    """At 1.2.0 and later a run with an applicable check cannot be INCONCLUSIVE."""
-    fmt = document.get("format")
-    if not isinstance(fmt, str) or "result/" not in fmt:
-        return []
-    if re.fullmatch(r"livingproof-evaluator-result/1\.(0|1)\.(0|[1-9][0-9]*)", fmt):
-        return []
-    payload = document.get("integrity")
-    if not isinstance(payload, dict) or not isinstance(payload.get("run"), dict):
-        return []
-    if payload["run"].get("test_system_status") != "INCONCLUSIVE":
-        return []
-    checks = payload.get("checks")
-    if isinstance(checks, list) and any(
-        isinstance(c, dict) and c.get("applicable") is True for c in checks
-    ):
-        return ["integrity/run: INCONCLUSIVE is not allowed when a check is applicable"]
-    return []
-
-
 def validate_document(document: dict) -> list[str]:
-    """Envelope schema plus registry dispatch. Empty means the document is valid."""
-    kind = document.get("format", "")
-    schema = (
-        contract.request_schema()
-        if str(kind).endswith("request/1.0.0") or (isinstance(kind, str) and "request/" in kind)
-        else contract.result_schema()
-    )
-    if isinstance(document.get("format"), str) and "request/" in document["format"]:
-        schema = contract.request_schema()
-    elif isinstance(document.get("format"), str) and "result/" in document["format"]:
-        schema = contract.result_schema()
+    """Envelope schema plus the cross-field rules. Empty means the document is valid."""
+    fmt = document.get("format")
+    is_request = isinstance(fmt, str) and "request/" in fmt
+    schema = contract.request_schema() if is_request else contract.result_schema()
     errors = _errors(schema, document)
-    if document.get("evaluator", {}).get("kind") == "integrity" and "result/" in str(
-        document.get("format")
-    ):
-        errors.extend(dispatch_checks(document))
-    errors.extend(_inconclusive_with_applicable_errors(document))
-    if _LATER_RESULT.fullmatch(str(document.get("format", ""))):
+    if _RESULT_FORMAT.fullmatch(str(document.get("format", ""))):
         errors.extend(_omitted_title_plain_text_errors(document))
         errors.extend(_omitted_icon_subset_errors(document))
     if isinstance(document, dict) and "descriptor" in document:
@@ -143,9 +85,6 @@ def _duplicate_trial_index_errors(document: dict) -> list[str]:
     The schema's uniqueItems rejects an identical entry. It cannot require the
     index values to be unique when the other fields differ, so this check does.
     """
-    evaluator = document.get("evaluator")
-    if not isinstance(evaluator, dict) or evaluator.get("kind") != "advisory":
-        return []
     payload = document.get("advisory")
     if not isinstance(payload, dict):
         return []
@@ -169,7 +108,7 @@ def _duplicate_trial_index_errors(document: dict) -> list[str]:
 
 
 def _omitted_title_plain_text_errors(document: dict) -> list[str]:
-    """A later result with no descriptor title renders display_name, so both names are plain text."""
+    """A result with no descriptor title renders display_name, so both names are plain text."""
     descriptor = document.get("descriptor")
     if isinstance(descriptor, dict) and "title" in descriptor:
         return []
@@ -188,7 +127,7 @@ def _omitted_title_plain_text_errors(document: dict) -> list[str]:
 
 
 def _omitted_icon_subset_errors(document: dict) -> list[str]:
-    """A later result with no descriptor icon renders evaluator.icon, so it must be in the subset."""
+    """A result with no descriptor icon renders evaluator.icon, so it must be in the subset."""
     descriptor = document.get("descriptor")
     if isinstance(descriptor, dict) and "icon" in descriptor:
         return []
@@ -369,14 +308,11 @@ def _project(value: object, allowed: set[str]) -> object:
 
 
 def consumer_accepts(document: dict) -> bool:
-    """A major-1 consumer accepts any 1.minor and ignores unknown kinds and fields.
+    """A major-2 consumer accepts any 2.minor and ignores unknown fields.
 
     The boolean success field is unchanged: it is a test-system flag, not a
-    verdict word. Unknown properties are dropped before the 1.0 schema runs.
-    descriptor is one of those properties: it is not in RESULT_KEYS, so a 1.0
-    reader never sees it and does not apply the SVG subset. An unknown kind is
-    ignored instead of rejected, which is how a later kind can arrive as a
-    later 1.minor without breaking a 1.0 reader.
+    verdict word. Unknown properties are dropped before the 2.0 schema runs, so
+    a later minor can add a field without breaking a 2.0 reader.
     """
     match = FORMAT.fullmatch(str(document.get("format", "")))
     if match is None:
@@ -385,90 +321,10 @@ def consumer_accepts(document: dict) -> bool:
     evaluator = document.get("evaluator")
     if not isinstance(evaluator, dict):
         return False
-    kind = evaluator.get("kind")
-    projected_evaluator = _project(evaluator, EVALUATOR_KEYS)
-    if kind not in KNOWN_KINDS:
-        projected_evaluator = dict(projected_evaluator)
-        projected_evaluator["kind"] = "integrity"
-        shell = {
-            "format": f"livingproof-evaluator-{message}/1.0.0",
-            "evaluator": projected_evaluator,
-            "inputs": document.get("inputs"),
-            "timestamps": document.get("timestamps"),
-        }
-        if message == "result":
-            shell["integrity"] = {
-                "run": {
-                    "id": "ignored-kind",
-                    "test_system_status": "COMPLETED",
-                    "success": True,
-                    "percentage": 100,
-                },
-                "trials": [
-                    {
-                        "id": "ignored",
-                        "test_system_status": "COMPLETED",
-                        "success": True,
-                        "percentage": 100,
-                    }
-                ],
-                "checks": [
-                    {
-                        "id": "completeness",
-                        "version": "1.0.0",
-                        "applicable": True,
-                        "success": True,
-                        "percentage": 100,
-                        "findings": [],
-                    }
-                ],
-            }
-        else:
-            return _errors(
-                contract.request_schema(),
-                {
-                    "format": "livingproof-evaluator-request/1.0.0",
-                    "evaluator": projected_evaluator,
-                    "inputs": document.get("inputs"),
-                    "timestamps": document.get("timestamps"),
-                    "integrity": {
-                        "manifest": {
-                            "id": "ignored-kind",
-                            "deterministic": True,
-                            "pins": {
-                                name: {"sha256": "ab" * 32}
-                                for name in (
-                                    "specs",
-                                    "runner",
-                                    "verifier",
-                                    "world",
-                                    "configuration",
-                                )
-                            },
-                            "planned_trials": [{"id": "ignored"}],
-                        },
-                        "lock": {
-                            "pins": {
-                                name: {"sha256": "ab" * 32}
-                                for name in (
-                                    "specs",
-                                    "runner",
-                                    "verifier",
-                                    "world",
-                                    "configuration",
-                                )
-                            }
-                        },
-                        "trials": [],
-                    },
-                },
-            ) == [] and isinstance(document.get("inputs"), list)
-        return _errors(contract.result_schema(), shell) == []
-
     allowed = RESULT_KEYS if message == "result" else REQUEST_KEYS
     projected = _project(document, allowed)
-    projected["format"] = f"livingproof-evaluator-{message}/1.0.0"
-    projected["evaluator"] = projected_evaluator
+    projected["format"] = f"livingproof-evaluator-{message}/2.0.0"
+    projected["evaluator"] = _project(evaluator, EVALUATOR_KEYS)
     return validate_document(projected) == []
 
 

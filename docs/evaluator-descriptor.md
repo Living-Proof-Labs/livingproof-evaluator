@@ -1,6 +1,6 @@
 # Evaluator descriptor
 
-A result may carry an optional `descriptor` from format `livingproof-evaluator-result/1.1.0`. The verification report does not have a built-in list of evaluators, icons, or names. It renders whatever descriptors are present, in any number. A new evaluator can appear in a run without a report change, as long as that evaluator supplies the fields below.
+A result may carry a `descriptor` (format `livingproof-evaluator-result/2.0.0`). A result with no payload, and a result with an `advisory` payload, must carry one. The verification report does not have a built-in list of evaluators, icons, or names. It renders whatever descriptors are present, in any number. A new evaluator can appear in a run without a report change, as long as that evaluator supplies the fields below.
 
 The descriptor is part of the evaluator's own result. The report reads it. The report does not fill it in. The names in the examples, including Scenario, Robot health, Run Integrity, Human review, and Agent review, are example data. They are not built-in evaluators and they are not copy this repository owns.
 
@@ -12,21 +12,27 @@ Aaron's decision, 12 November 2026: the evaluator's `title` is used exactly, eve
 
 `short_title` is used only where a mobile mark label lacks room for `title`. It must read as the same name: a shortening, not a different label. It keeps every word of `title`. Each word is that word, or the start of that word. `Robot health` is a title. `Health` is not a valid `short_title` for it, and neither is `Robot`, because each of those is a different label. `Rob health` is a valid shortening. `Robot health evaluator` is a title only when that full string is the name the evaluator actually chose, and the same string is `evaluator.display_name`.
 
-The examples in this repository use the names already on the 1.0 fixtures: `Scenario` and `Run Integrity`. Those titles fit a mark, so the examples omit `short_title`.
+The examples in this repository use the names already on the earlier fixtures: `Scenario` and `Run Integrity`. Those titles fit a mark, so the examples omit `short_title`.
 
 ## Where the object sits
 
 `descriptor` is its own object on the result. It is not a field of `evaluator`.
 
-`evaluator.kind` selects the payload. It is `scenario`, `integrity`, or, from format 1.3.0, `advisory`. `descriptor.kind` is a display label. A consumer must not read `descriptor.kind` to choose a payload. The two fields share a name and nothing else. Putting the display label on `evaluator` would overload the selector, so this contract does not do that.
+The `evaluator` object has no kind field. The payload that is present (`scenario`, `integrity`, or `advisory`) decides what a result contains, and a result carries at most one. `descriptor.kind` is a display label the evaluator writes about itself. A consumer must not read `descriptor.kind` to choose a payload.
 
 ## Advisory
 
-From `livingproof-evaluator-result/1.3.0`, an advisory result uses this same descriptor for its title, purpose, and version. The descriptor is required, and `tier` is `observation`. The advisory payload never grades, and it never changes Scenario, Run Integrity, or the evidence. A 1.2 reader that projects known fields ignores the unknown kind. A 1.2 consumer that validates against the v1.9.1 schema refuses the document at `evaluator/kind`. Both fail closed. The payload fields and the forward-compatibility rule are in [advisory](advisory.md).
+A result with an `advisory` payload uses this same descriptor for its title, purpose, and version. The descriptor is required. Its `tier` is whatever the evaluator declares: the contract does not pin an advisory evaluator to `observation`. The advisory payload never grades, and it never changes Scenario, Run Integrity, or the evidence. The payload fields and the forward-compatibility rule are in [advisory](advisory.md).
+
+## Which evaluators count toward the verdict
+
+A finding counts toward the run verdict through its `tier`, for every evaluator. Only a finding in the `verdict` tier can change the verdict ring. Any evaluator, including one with no `scenario` payload, may declare a finding in any tier, including `verdict`.
+
+A result with no payload at all contributes only through its descriptor, so the descriptor is required.
 
 A request does not carry a descriptor. The object is result output.
 
-Format `livingproof-evaluator-result/1.0.0` must not include `descriptor`. A document that already validated as 1.0.0 still validates. Format `1.1.0`, and a later 1.minor, may include it. The object is optional, except on an advisory result, where it is required. A 1.1 result that omits it is valid.
+The object is optional on a result that carries a `scenario` or `integrity` payload. It is required on a result that carries an `advisory` payload and on a result that carries no payload.
 
 Inside the object, `tier` is required. The other fields are optional. `findings` is required only in the sense that a problem the summary should show is written there. An empty array, or a missing array, means this evaluator is satisfied for the summary.
 
@@ -57,7 +63,7 @@ There is no `problem_copy` field. The problem statement is `findings[].text`.
 
 ### Text limits
 
-The source note did not set lengths. Format 1.1 adds these maximums. They are character lengths, except the icon, which is also capped at 8192 UTF-8 bytes. The schema's `maxLength` of 8192 on `icon` is a character cap of the same number. The validator rejects a value whose UTF-8 encoding is longer than 8192 bytes even when the character count is inside that cap.
+The source note did not set lengths. The descriptor sets these maximums. They are character lengths, except the icon, which is also capped at 8192 UTF-8 bytes. The schema's `maxLength` of 8192 on `icon` is a character cap of the same number. The validator rejects a value whose UTF-8 encoding is longer than 8192 bytes even when the character count is inside that cap.
 
 Plain text also rejects ASCII controls (U+0000 through U+001F), DEL and the C1 controls (U+007F through U+009F), and the line separators U+2028 and U+2029. A newline is a control character and is rejected. A value that is only whitespace is rejected. A value made only of Unicode format characters (category Cf) is rejected in the same way. U+FEFF and U+200B are two of those characters, and every other Cf character is treated the same. A format character next to a visible character is still plain text. Write two sentences in `purpose` as one stored string.
 
@@ -78,7 +84,7 @@ A run may include any number of results, and each result may include up to 50 fi
 
 ## Icons
 
-A catalog of known icons would hard-code evaluators into the report. The icon is a sanitised inline SVG on the descriptor. When a 1.1 or later result omits `descriptor.icon`, the same subset applies to `evaluator.icon`.
+A catalog of known icons would hard-code evaluators into the report. The icon is a sanitised inline SVG on the descriptor. When a result omits `descriptor.icon`, the same subset applies to `evaluator.icon`.
 
 The validator enforces this subset. Documentation alone does not.
 
@@ -147,15 +153,15 @@ These mappings are how filled examples set `tier`. They are not report rules, an
 
 One descriptor may put different findings in different tiers. A finding's `tier` overrides the descriptor default for that entry only.
 
-## Reconciliation with the 1.0 envelope
+## Reconciliation with the envelope
 
-The merged 1.0 result already has `evaluator.kind`, `evaluator.execution`, `evaluator.display_name`, `evaluator.version`, and `evaluator.icon`. Format 1.1 keeps every 1.0 document valid. These are the conflicts and the resolutions.
+The result envelope has `evaluator.execution`, `evaluator.display_name`, `evaluator.version`, and `evaluator.icon`. These are the conflicts between the descriptor note and the envelope, and the resolutions.
 
-**Payload kind.** `evaluator.kind` is the selector (`scenario` or `integrity`). The descriptor note's `kind` is display-only. Resolution: `descriptor.kind` is an optional plain-text label in its own object. It is not the enum. The selector is unchanged. A 1.0 document has no descriptor.
+**Payload kind.** The envelope has no evaluator kind, so nothing selects a payload by name. The descriptor note's `kind` is display-only. Resolution: `descriptor.kind` is an optional plain-text label in its own object. It is not an enum and it selects nothing.
 
-**Display name and title.** Both name the evaluator. The note says an omitted title falls back to the word "Evaluator". This envelope already requires `display_name`. Resolution: when `descriptor.title` is present it must equal `evaluator.display_name`. Consumers show that string exactly and never append "evaluator". When `title` is omitted, consumers use `display_name`. The generic fallback "Evaluator" applies only when a descriptor has neither a title nor an envelope display name. This schema always has `display_name`, so that fallback does not arise on a document this schema accepts. On a result at format 1.1 or a later 1.minor, that omitted title also puts `evaluator.display_name` and `evaluator.publisher` under the descriptor plain-text pattern, because those are the strings a consumer shows. A 1.0 result keeps the 1.0 checks on those two fields.
+**Display name and title.** Both name the evaluator. The note says an omitted title falls back to the word "Evaluator". This envelope already requires `display_name`. Resolution: when `descriptor.title` is present it must equal `evaluator.display_name`. Consumers show that string exactly and never append "evaluator". When `title` is omitted, consumers use `display_name`. The generic fallback "Evaluator" applies only when a descriptor has neither a title nor an envelope display name. This schema always has `display_name`, so that fallback does not arise on a document this schema accepts. When the title is omitted, `evaluator.display_name` and `evaluator.publisher` fall under the descriptor plain-text pattern, because those are the strings a consumer shows.
 
-**Icon.** `evaluator.icon` is required. Its 1.0 check is only that the string is an `svg` element, so existing documents stay valid. The subset is stricter, and tightening `evaluator.icon` would be a breaking change for a 1.0 producer whose mark uses `text` or a paint colour. Resolution: when `descriptor.icon` is present it must be the same string as `evaluator.icon`, and that string must pass the subset. When `descriptor.icon` is omitted on a result at format 1.1 or a later 1.minor, `evaluator.icon` is checked against the same subset, because a consumer renders that mark. A 1.0 icon is not rechecked, so a 1.0 mark that uses `text` or a paint colour stays valid. A report that inlines an icon still applies the same subset and uses the letter disc if the check fails.
+**Icon.** `evaluator.icon` is required. Its envelope check is only that the string is an `svg` element. The subset is stricter. Resolution: when `descriptor.icon` is present it must be the same string as `evaluator.icon`, and that string must pass the subset. When `descriptor.icon` is omitted, `evaluator.icon` is checked against the same subset, because a consumer renders that mark. A report that inlines an icon still applies the same subset and uses the letter disc if the check fails.
 
 **Version.** `evaluator.version` is required and is semantic versioning. The note's `version` is free text, "as the evaluator states it". Resolution: when `descriptor.version` is present it must equal `evaluator.version`. The details panel repeats the one version the envelope already states. This does not loosen the envelope version.
 
@@ -163,25 +169,23 @@ The merged 1.0 result already has `evaluator.kind`, `evaluator.execution`, `eval
 
 **Findings.** An integrity check finding has `category`, `classification`, `summary`, and check-specific fields. A descriptor finding has `text` and the display fields above. Resolution: they are different arrays. This contract does not copy check findings into the descriptor. The words in the descriptor fixtures are example data written for the summary, alongside the payload, not a second encoding of the check.
 
-**Format 1.1.0.** The run-integrity note used `1.1.0` as an illustration of a future observation kind. That illustration was not an assigned version. The format pattern already accepted any 1.minor. Resolution: `1.1.0` is this descriptor. It is not a new kind and not a new payload. The first new kind is `advisory`, at `1.3.0` (see [advisory](advisory.md)). A 1.0 reader still drops unknown fields and still skips an unknown kind. The strict schema still rejects an unknown `evaluator.kind`.
-
 **Titles in the source note.** The note's sample title is "Robot health evaluator", and its sample `short_title` is "Health". That fights Aaron's title rule. Resolution: the contract title is the name alone, for example `Robot health`. `Health` is rejected as a `short_title` for that name. The rule is in Title above, and the validator checks the word rule.
 
 **Problem copy.** Issue 13 says the descriptor carries success, problem, and details copy. The note has `success_copy`, `details_copy`, and `findings[].text`. Resolution: follow the note. There is no `problem_copy` field.
 
-**Text limits.** The note says the report escapes text and does not interpret markup. It does not set lengths. Resolution: 1.1 adds the maximums in the tables and rejects `<`, `>`, the controls listed above, and a value made only of Unicode format characters. An ampersand is allowed as plain text. Consumers must escape all text, including `&`, and must not interpret it as an entity.
+**Text limits.** The note says the report escapes text and does not interpret markup. It does not set lengths. Resolution: the descriptor has the maximums in the tables and rejects `<`, `>`, the controls listed above, and a value made only of Unicode format characters. An ampersand is allowed as plain text. Consumers must escape all text, including `&`, and must not interpret it as an entity.
 
 **Source art.** The example SVG files use a `title` element and, in one case, a hex stroke. Both are outside the subset. Resolution: fixtures use the same paths, rewritten into the subset, and say so. The original art is example data, not a second allowed icon format.
 
-**The 1.0 consumer.** `consumer_accepts` keeps a fixed set of 1.0 keys. Resolution: `descriptor` is not in that set. A 1.0 consumer drops the object, including a malicious icon or a script in a finding, and validates the 1.0 fields. It does not run the SVG subset. Strict `validate_document` applies the descriptor schema and the subset. Both behaviours are tested. A 1.0 document that adds `descriptor` without bumping the format is rejected by the strict schema, because the field belongs to 1.1. The 1.0 consumer still accepts that document, because it drops the object.
+**The 2.0 consumer.** `consumer_accepts` keeps a fixed set of 2.0 keys and drops the rest. A consumer of major 2 drops any field it does not know, including one added by a later minor, and validates the 2.0 fields. Strict `validate_document` applies the descriptor schema and the subset. Both behaviours are tested.
 
-No conflict required a break of the merged 1.0 contract. Existing 1.0 results do not gain a required field, and a 1.0 icon is not rechecked against the subset. A 1.1 or later result that omits `descriptor.icon` is rechecked, because that is the mark a consumer renders.
+No conflict required the envelope to name an evaluator kind. A result that still carries `evaluator.kind` is a 1.x document, and a 2.x consumer refuses it at `evaluator/kind`.
 
 ## Facts
 
 `facts` is an optional array of rows on the descriptor. It carries a checklist and the settings an evaluator used, so a report can show them as rows beside the findings. Run Integrity is the first evaluator to use it. Nothing in the field is specific to Run Integrity, and a consumer does not need to know which evaluator sent it.
 
-The field is optional and adds nothing to what an existing result must carry. A result without `facts`, or with an empty array, is valid and means no rows. `facts` follows `descriptor`: it is allowed wherever a descriptor is, from format `livingproof-evaluator-result/1.1.0`, and a 1.0 result still rejects the whole descriptor. A request does not carry one. This addition does not raise the result format. A consumer that validates strictly against a release older than the one that adds `facts` refuses a result that has it, because the descriptor does not allow other fields. A consumer that projects the fields it knows, and drops the rest, ignores it.
+The field is optional and adds nothing to what an existing result must carry. A result without `facts`, or with an empty array, is valid and means no rows. `facts` follows `descriptor`: it is allowed wherever a descriptor is. A request does not carry one. This addition does not raise the result format. A consumer that validates strictly against a release older than the one that adds `facts` refuses a result that has it, because the descriptor does not allow other fields. A consumer that projects the fields it knows, and drops the rest, ignores it.
 
 Each row is an object with these fields and no others:
 
@@ -238,18 +242,18 @@ The report does not, by itself, name a particular evaluator, write that evaluato
 
 ## Examples
 
-Every fixture under `examples/descriptor/` is example data. The hashes, run ids, trial outcomes, grades, and URIs are synthetic. They are not recordings from a published run. Each pair is a 1.0 request and a 1.1 result. The request has no descriptor. The payloads are copies of the 1.0 fixtures named below, so the input hashes stay the hashes of those payloads.
+Every fixture under `examples/descriptor/` is example data. The hashes, run ids, trial outcomes, grades, and URIs are synthetic. They are not recordings from a published run. Each pair is a request and a result. The request has no descriptor. The payloads are copies of the fixtures named below, so the input hashes stay the hashes of those payloads.
 
-- `examples/descriptor/scenario-with-icon/` copies `examples/scenario/graded/`. The descriptor has the scenario mark, a grade, and one finding. The grade `67` is example data. It is not a fold of the three step verdicts.
-- `examples/descriptor/scenario-without-icon/` copies the same graded payload. The descriptor has the finding and omits `icon` and `grade`. The envelope icon stays the 1.0 placeholder.
-- `examples/descriptor/integrity-with-icon/` copies `examples/integrity/pins-partial/`. The descriptor uses the Run Integrity mark and two findings. It omits `grade`, so the fixture does not copy `integrity.run.percentage`.
-- `examples/descriptor/integrity-without-icon/` copies `examples/integrity/clean/`. The descriptor omits `icon` and `findings`, and it includes `success_copy`. That is the satisfied case.
-- `examples/descriptor/integrity-with-facts/` copies `examples/integrity/pins-partial/` and adds a passing `completeness` check. The descriptor has the two findings and seven `facts` rows, one of each state, in the order failed, passed, not_checked, setting. One setting row carries `default: true`.
+- `examples/descriptor/scenario-with-icon/` copies the scenario `graded` example, now in livingproof-evaluator-scenario. The descriptor has the scenario mark, a grade, and one finding. The grade `67` is example data. It is not a fold of the three step verdicts.
+- `examples/descriptor/scenario-without-icon/` copies the same graded payload. The descriptor has the finding and omits `icon` and `grade`. The envelope icon stays the placeholder.
+- `examples/descriptor/integrity-with-icon/` copies the integrity `pins-partial` example, now in livingproof-evaluator-run. The descriptor uses the Run Integrity mark and two findings. It omits `grade`, so the fixture does not copy `integrity.run.percentage`.
+- `examples/descriptor/integrity-without-icon/` copies the integrity `clean` example, now in livingproof-evaluator-run. The descriptor omits `icon` and `findings`, and it includes `success_copy`. That is the satisfied case.
+- `examples/descriptor/integrity-with-facts/` copies the integrity `pins-partial` example and adds a passing `completeness` check. The descriptor has the two findings and seven `facts` rows, one of each state, in the order failed, passed, not_checked, setting. One setting row carries `default: true`.
 
 The marks are the example art, rewritten into the subset. `icon_accessible_name` is `Scenario` or `Run Integrity`.
 
-## Validating a 1.1 result
+## Validating a result
 
-`tools/validate_contract.py` validates the envelope, dispatches integrity checks, and, when `descriptor` is present, checks the title, the short title, the version, the icon equality, and the SVG subset. On a 1.1 or later result that omits `descriptor.title`, it also applies the plain-text pattern to `evaluator.display_name` and `evaluator.publisher`. When that result omits `descriptor.icon`, it checks `evaluator.icon` against the SVG subset.
+`tools/validate_contract.py` validates the envelope, dispatches integrity checks, and, when `descriptor` is present, checks the title, the short title, the version, the icon equality, and the SVG subset. When a result omits `descriptor.title`, it also applies the plain-text pattern to `evaluator.display_name` and `evaluator.publisher`. When that result omits `descriptor.icon`, it checks `evaluator.icon` against the SVG subset.
 
-A consumer of major version 1 still accepts any `livingproof-evaluator-result/1.<minor>` document. It drops `descriptor` with any other field it does not know. Strict validation of a 1.1 document applies the descriptor schema and the subset. A 1.0 producer does not emit a descriptor. The strict schema rejects a descriptor on format `1.0`.
+A consumer of major version 2 still accepts any `livingproof-evaluator-result/2.<minor>` document. It drops any field it does not know. Strict validation applies the descriptor schema and the subset.

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Living-Proof-Labs/livingproof-evaluator/schema/descriptor.schema.json",
   "title": "Evaluator descriptor",
-  "description": "Optional display object on livingproof-evaluator-result/1.1.0. It describes the evaluator for a generic report. It does not select the scenario or integrity payload. See docs/evaluator-descriptor.md.",
+  "description": "Display object on livingproof-evaluator-result/2.0.0. It describes the evaluator for a generic report and carries the tier of its findings. It does not select the payload. See docs/evaluator-descriptor.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["tier"],
@@ -41,7 +41,7 @@
     "kind": {
       "allOf": [{"$ref": "#/$defs/plain"}],
       "maxLength": 40,
-      "description": "Display label for the kind of check, as the evaluator states it. Display only. The payload selector is evaluator.kind."
+      "description": "Display label for the kind of check, as the evaluator states it. Display only. It does not select the payload."
     },
     "source": {
       "allOf": [{"$ref": "#/$defs/plain"}],
@@ -96,7 +96,7 @@
         "review",
         "observation"
       ],
-      "description": "Line order is verdict, then health_finding, then test_system_status, then review, then observation. Only a verdict finding may change the run verdict ring. This enum is not evaluator.kind."
+      "description": "Line order is verdict, then health_finding, then test_system_status, then review, then observation. Only a verdict finding may change the run verdict ring. Every evaluator may use every tier."
     },
     "fact": {
       "type": "object",

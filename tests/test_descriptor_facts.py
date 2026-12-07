@@ -57,8 +57,8 @@ def test_results_without_facts_still_validate() -> None:
     assert validate_document(document) == []
     older = load_json(EXAMPLES / "descriptor" / "scenario-with-icon" / "result.json")
     assert validate_document(older) == []
-    clean = load_json(EXAMPLES / "integrity" / "clean" / "result.json")
-    assert "descriptor" not in clean
+    clean = load_json(EXAMPLES / "descriptor" / "integrity-without-icon" / "result.json")
+    clean.pop("descriptor")
     assert validate_document(clean) == []
 
 
@@ -155,9 +155,10 @@ def test_facts_holds_at_most_fifty_rows() -> None:
     assert validate_document(_with_rows([ROW["passed"]] * 51))
 
 
-def test_a_1_0_result_still_rejects_the_whole_descriptor_and_a_consumer_drops_it() -> None:
+def test_a_consumer_drops_an_unknown_field_beside_facts() -> None:
     document = _with_rows([ROW["passed"]])
-    document["format"] = "livingproof-evaluator-result/1.0.0"
+    assert validate_document(document) == []
+    document["future_field"] = {"ignored": True}
     assert validate_document(document)
     assert consumer_accepts(document) is True
 

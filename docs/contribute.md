@@ -9,7 +9,7 @@ In a prepared environment with Python 3.12, uv, and Task 3.54.0:
 ```sh
 task setup
 task verify
-uv run --locked --no-sync python tools/validate_contract.py examples/scenario/graded/result.json
+uv run --locked --no-sync python tools/validate_contract.py examples/descriptor/scenario-with-icon/result.json
 ```
 
 The last command prints `valid` and exits zero for this fixture. The validator is
