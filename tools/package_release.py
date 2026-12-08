@@ -111,7 +111,7 @@ from livingproof_evaluator_mock import __main__ as mock
 
 dist = distribution("livingproof-evaluator")
 assert dist.version == sys.argv[1] and not dist.requires
-assert mock.LABEL == "Demo data from mock evaluators."
+assert mock.LABEL == "Test fixture only. Mock evaluators check nothing."
 for path in Path(sys.argv[2]).rglob("*"):
     if path.is_file():
         assert SCHEMA_ROOT.joinpath(*path.relative_to(sys.argv[2]).parts).read_bytes() == path.read_bytes()

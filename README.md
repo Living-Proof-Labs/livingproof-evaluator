@@ -18,7 +18,7 @@ It does not implement a particular evaluator, hold Gherkin step definitions, or 
 
 ## Status
 
-The shared envelope and the descriptor are published here as schemas, examples, and tests. The fixtures are example data. The hallway observable vocabulary is published as a schema, a fixture and a guide. The observation-binding format is published as a schema, three worked examples and a guide ([docs/observation-binding.md](docs/observation-binding.md)). There is no real evaluator implementation in this repository; [`mock/`](mock/) holds two plainly fake mock evaluators. The agreed design is in the [Living Proof Evaluator Skill — Feature Proposal](https://app.notion.com/p/414e1aa44c2981e0b8b2fcb28f47ea40).
+The shared envelope and the descriptor are published here as schemas, examples, and tests. The fixtures are example data. The hallway observable vocabulary is published as a schema, a fixture and a guide. The observation-binding format is published as a schema, three worked examples and a guide ([docs/observation-binding.md](docs/observation-binding.md)). There is no real evaluator implementation in this repository. [`mock/`](mock/) holds three mock evaluators, and they are test fixtures only: pass ([`mock-evaluator-pass`](mock/mock-evaluator-pass.json)), fail ([`mock-evaluator-fail`](mock/mock-evaluator-fail.json)), and advisory ([`mock-evaluator-advisory`](mock/mock-evaluator-advisory.json)). Each one checks nothing and writes a fixed result. Pass writes a result that passes, fail writes a result that fails, and advisory writes an advisory result with no grade. The agreed design is in the [Living Proof Evaluator Skill — Feature Proposal](https://app.notion.com/p/414e1aa44c2981e0b8b2fcb28f47ea40).
 
 ### Python contract package
 
@@ -47,10 +47,16 @@ request = (EXAMPLES_ROOT / "descriptor" / "scenario-with-icon" / "request.json")
 A consumer that depends on `livingproof-evaluator` as an exact-pinned dependency gets
 these through a Renovate bump, with no copied fixtures.
 
-The package adds no runtime dependencies or grading implementation. The
-existing `python -m livingproof_evaluator_mock` runner remains demo-only;
-it produces labeled mock advice and never grades evidence. Its demo protocol
-version is separate from the package's stable release version.
+The package adds no runtime dependencies or grading implementation.
+`python -m livingproof_evaluator_mock` runs the three mocks. They are test
+fixtures only. Each result carries version `0.0.0`, separate from this
+package's release version. The wheel ships each descriptor beside the runner:
+
+```python
+from livingproof_evaluator_mock import DESCRIPTORS_ROOT
+
+pass_descriptor = (DESCRIPTORS_ROOT / "mock-evaluator-pass.json").read_text(encoding="utf-8")
+```
 
 
 ## License

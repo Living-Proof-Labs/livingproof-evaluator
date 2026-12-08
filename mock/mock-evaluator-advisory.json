@@ -1,6 +1,6 @@
 {
   "format": "livingproof-evaluator-implementation/2",
-  "id": "mock-evaluator-a",
+  "id": "mock-evaluator-advisory",
   "grading": "none",
   "package": {
     "name": "livingproof-evaluator"
@@ -13,7 +13,7 @@
   },
   "arguments": [
     "--mock",
-    "a",
+    "advisory",
     "{evidence_manifest}",
     "--out",
     "{result}"
