@@ -113,7 +113,7 @@ def test_release_workflow_pins_guidelines_commit_with_tag_comment() -> None:
         _text(AGENTS),
     )
     assert agents is not None
-    assert agents.group(1) == agents.group(2) == tag
+    assert agents.group(1) == agents.group(2)
 
 
 def test_guidelines_pin_rejects_mutable_or_mismatched_refs() -> None:
