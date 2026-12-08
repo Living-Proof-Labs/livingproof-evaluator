@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Write one mock advisory result: card information only, bound to every trial.
+"""Write one fixed mock result. A mock checks nothing.
 
-A mock checks nothing. It reads the evidence manifest only to name the trials it
-was given, refuses an observation whose bytes do not match the manifest digest,
-and writes title, purpose and a one-line summary. The report shows its default
-card content. Exit 0 writes a result; exit 2 is a refusal and writes nothing.
+``pass`` writes a result that passes: scenario verdict PASS, and no findings.
+``fail`` writes a result that fails: scenario verdict FAIL, and one finding in
+the verdict tier. ``advisory`` writes an advisory result and records no grade.
+
+The scenario verdict is the fixed marker livingproof-verifier reads. The mock
+does not grade a scenario. It cites the evidence manifest and does not read it.
+Exit 0 writes a result. Exit 2 refuses an unreadable manifest and writes nothing.
 """
 
 from __future__ import annotations
@@ -18,45 +21,48 @@ from pathlib import Path
 
 VERSION = "0.0.0"
 RESULT_FORMAT = "livingproof-evaluator-result/2.0.0"
-LABEL = "Demo data from mock evaluators."
+LABEL = "Test fixture only. Mock evaluators check nothing."
 ICON = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
     '<rect width="16" height="16" fill="none"/></svg>'
 )
-MOCKS = {"a": "Mock Evaluator A", "b": "Mock Evaluator B"}
+MOCKS = {"pass": "Mock pass", "fail": "Mock fail", "advisory": "Mock advisory"}
 
 
 class Refused(Exception):
     pass
 
 
-def _trials(manifest: Path) -> list[dict]:
-    try:
-        document = json.loads(manifest.read_bytes())
-        entries = document["trials"]["results"]
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise Refused(f"unreadable evidence manifest: {exc}") from exc
-    if not isinstance(entries, list) or not entries:
-        raise Refused("the evidence manifest lists no trials")
-    trials = []
-    for entry in entries:
-        try:
-            index, path, digest = entry["index"], entry["path"], entry["sha256"]
-            data = (manifest.parent / path).read_bytes()
-        except (OSError, KeyError, TypeError) as exc:
-            raise Refused(f"unreadable trial entry: {exc}") from exc
-        if hashlib.sha256(data).hexdigest() != digest:
-            raise Refused(f"trial {index} observation does not match its digest")
-        trials.append({"index": index, "path": path, "sha256": digest})
-    return trials
+def _descriptor(name: str, title: str) -> dict:
+    descriptor = {
+        "title": title,
+        "purpose": f"{LABEL} {title} is a test fixture. It checks nothing.",
+        "version": VERSION,
+        "tier": "observation" if name == "advisory" else "verdict",
+        "kind": "Test fixture",
+        "icon": ICON,
+        "icon_accessible_name": title,
+    }
+    if name == "pass":
+        descriptor["success_copy"] = f"{LABEL} {title} passed because it always passes."
+    elif name == "fail":
+        descriptor["findings"] = [
+            {
+                "text": f"{LABEL} {title} always fails.",
+                "severity": "Needs attention",
+            }
+        ]
+    return descriptor
 
 
 def result(name: str, manifest: Path, started: datetime) -> dict:
     title = MOCKS[name]
-    trials = _trials(manifest)
-    listed = ", ".join(str(trial["index"]) for trial in trials)
+    try:
+        data = manifest.read_bytes()
+    except OSError as exc:
+        raise Refused(f"unreadable evidence manifest: {exc}") from exc
     stamp = "%Y-%m-%dT%H:%M:%SZ"
-    return {
+    document = {
         "format": RESULT_FORMAT,
         "evaluator": {
             "id": f"mock-evaluator-{name}",
@@ -70,42 +76,40 @@ def result(name: str, manifest: Path, started: datetime) -> dict:
             {
                 "role": "evidence-manifest",
                 "uri": manifest.name,
-                "sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
-            },
-            *(
-                {"role": "observation", "uri": trial["path"], "sha256": trial["sha256"]}
-                for trial in trials
-            ),
+                "sha256": hashlib.sha256(data).hexdigest(),
+            }
         ],
         "timestamps": {
             "started_at": started.strftime(stamp),
             "completed_at": datetime.now(UTC).strftime(stamp),
         },
-        "descriptor": {
-            "title": title,
-            "purpose": f"{LABEL} {title} is a plainly fake evaluator. It checks nothing.",
-            "version": VERSION,
-            "tier": "observation",
-            "icon": ICON,
-            "icon_accessible_name": title,
-        },
-        "advisory": {
-            "summary": f"{LABEL} {title} was given trial {listed} and checked nothing.",
-            "details": (
-                f"{LABEL} {title} demonstrates an evaluator card with card information "
-                "only. It does not grade, observe or check the run."
-            ),
-            "trials": [
-                {"index": trial["index"], "observation_sha256": trial["sha256"]} for trial in trials
-            ],
-        },
+        "descriptor": _descriptor(name, title),
     }
+    if name == "advisory":
+        document["advisory"] = {
+            "summary": f"{LABEL} {title} checked nothing and recorded no grade.",
+            "details": (
+                f"{LABEL} {title} is a test fixture. It writes this fixed observation "
+                "and does not grade."
+            ),
+        }
+    else:
+        verdict = "PASS" if name == "pass" else "FAIL"
+        word = "passes" if name == "pass" else "fails"
+        document["scenario"] = {
+            "verdict": verdict,
+            "summary": f"{LABEL} {title} always {word}.",
+        }
+    return document
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m livingproof_evaluator_mock",
-        description="Write a mock advisory result. Demo data from mock evaluators.",
+        description=(
+            "Write a fixed test-fixture result. pass always passes, fail always fails, "
+            "and advisory records no grade. A mock checks nothing."
+        ),
     )
     parser.add_argument("--mock", choices=sorted(MOCKS), required=True)
     parser.add_argument("evidence_manifest", type=Path)

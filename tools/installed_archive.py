@@ -30,7 +30,7 @@ def check(version):
         raise SystemExit(f"installed {dist.version}, expected {version}")
     assert not dist.requires
     assert SCHEMA_ROOT.is_dir() and any(SCHEMA_ROOT.glob("*.json"))
-    assert mock.LABEL == "Demo data from mock evaluators."
+    assert mock.LABEL == "Test fixture only. Mock evaluators check nothing."
     for module_file in (mock.__file__, str(SCHEMA_ROOT)):
         require_inside(module_file, sys.prefix)
     print(f"installed livingproof-evaluator {dist.version} from {SCHEMA_ROOT}", flush=True)
