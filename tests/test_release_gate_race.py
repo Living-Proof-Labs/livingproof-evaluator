@@ -21,9 +21,19 @@ def condition(path, name) -> str:
 
 def allows(expr: str, context: dict) -> bool:
     """Evaluate the exact workflow condition, rejecting unsupported syntax."""
+    clauses = [clause.strip() for clause in expr.split("&&")]
+    # With no explicit status check GitHub adds an implicit success(), so an
+    # intentionally skipped ancestor can block a job despite its direct needs succeeding.
+    if "!cancelled()" not in clauses and (
+        context.get("ancestor_skipped") or context.get("cancelled")
+    ):
+        return False
     results = []
-    for clause in expr.split("&&"):
-        if clause.strip() == "github.ref_protected":
+    for clause in clauses:
+        if clause == "!cancelled()":
+            results.append(not context.get("cancelled", False))
+            continue
+        if clause == "github.ref_protected":
             results.append(context.get("github.ref_protected") is True)
             continue
         match = re.fullmatch(
@@ -50,6 +60,8 @@ CONTEXT = {
     "github.run_id": "100",
     "github.run_attempt": "3",
     "needs.verify.result": "success",
+    "needs.release.result": "success",
+    "needs.manual-release.result": "success",
     "needs.release.outputs.published": "true",
     "needs.release.outputs.git-tag": "v1.8.7",
     "needs.release.outputs.version": "1.8.7",
@@ -80,6 +92,8 @@ def test_only_a_verified_main_push_releases(overrides):
 def test_removing_any_gate_clause_admits_an_invalid_context():
     clauses = condition(VERIFY, "release").split("&&")
     for index in range(len(clauses)):
+        if clauses[index].strip() == "!cancelled()":
+            continue  # Removing the explicit status function instead suppresses valid work.
         weakened = "&&".join(clauses[:index] + clauses[index + 1 :])
         assert any(allows(weakened, CONTEXT | case) for case in BAD_CONTEXTS), clauses[index]
 
@@ -89,6 +103,8 @@ def test_removing_any_gate_clause_admits_an_invalid_context():
     [
         {"github.event_name": "pull_request"},
         {"github.ref": "refs/heads/feature"},
+        {"needs.release.result": "skipped"},
+        {"needs.manual-release.result": "failure"},
         {"needs.release.outputs.published": "false"},
         {"needs.release.outputs.git-tag": "v1.8.6"},
         {"needs.release.outputs.version": "1.8.6"},
@@ -101,6 +117,28 @@ def test_pages_only_consumes_an_exact_published_stable_release(overrides):
     gate = condition(VERIFY, "deploy-manual")
     assert allows(gate, CONTEXT)
     assert not allows(gate, CONTEXT | overrides)
+
+
+@pytest.mark.parametrize("event", ["merge_group", "push"])
+def test_verify_keeps_running_after_the_forecast_is_intentionally_skipped(event):
+    gate = condition(VERIFY, "verify")
+    context = {
+        "github.event_name": event,
+        "ancestor_skipped": True,
+        "needs.package-candidate.result": "success",
+    }
+    assert allows(gate, context)
+    assert not allows(gate, context | {"cancelled": True})
+    for rejected in ("skipped", "failure", "cancelled"):
+        assert not allows(gate, context | {"needs.package-candidate.result": rejected})
+
+
+@pytest.mark.parametrize("name", ["release", "manual-release", "deploy-manual"])
+def test_protected_main_release_chain_survives_skipped_forecast(name):
+    gate = condition(VERIFY, name)
+    context = CONTEXT | {"ancestor_skipped": True}
+    assert allows(gate, context)
+    assert not allows(gate, context | {"cancelled": True})
 
 
 def test_release_child_still_requires_trusted_same_source():

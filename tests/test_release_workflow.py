@@ -172,6 +172,7 @@ def test_verify_permissions_are_unchanged() -> None:
     blocks = _permission_blocks(_text(VERIFY))
     assert blocks == [
         {"contents": "read"},
+        {"contents": "read"},  # Candidate packaging is read-only.
         {"contents": "read", "checks": "write"},
         {"contents": "read"},
         {"contents": "read"},
@@ -235,7 +236,9 @@ def test_github_packaging_is_bound_to_the_exact_read_only_build() -> None:
     assert "ref: ${{ needs.release.outputs.git-tag }}" in package
     assert "persist-credentials: false" in package
     assert "RELEASE_COMMIT: ${{ needs.release.outputs.commit }}" in package
-    assert "run: task package:release" in package
+    assert "package-python@" in package
+    assert "run: python tools/package_release.py --out dist --check-source-only" in package
+    assert "python tools/package_release.py --out dist --verify-only" in package
     assert "artifact-id: ${{ steps.assets.outputs.artifact-id }}" in package
     assert "artifact-ids: ${{ needs.package.outputs.artifact-id }}" in publish
     assert "sha256sum --strict -c SHA256SUMS" in publish

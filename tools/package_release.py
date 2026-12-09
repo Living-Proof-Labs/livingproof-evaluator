@@ -89,16 +89,12 @@ def run(*args: str, cwd: Path | None = None) -> None:
     subprocess.run(args, cwd=cwd, check=True)
 
 
-def build(tag: str, commit: str, output: Path) -> None:
-    version = release_version(tag, commit)
+def verify(output: Path, version: str) -> tuple[Path, Path]:
     output = output.resolve()
-    output.mkdir(parents=True, exist_ok=True)
-    if tuple(output.iterdir()):
-        raise ValueError("Packaging needs an empty output directory")
     wheel = output / f"{MODULE}-{version}-py3-none-any.whl"
     sdist = output / f"{MODULE}-{version}.tar.gz"
-    run(sys.executable, "-m", "hatchling", "build", "-t", "wheel", "-t", "sdist", "-d", str(output))
-    if set(output.iterdir()) != {wheel, sdist}:
+    assets = set(output.iterdir()) - {output / "SHA256SUMS"}
+    if assets != {wheel, sdist}:
         raise ValueError("Build did not produce the exact universal wheel and source archive")
     schema = Path("schema").resolve()
     validate_files(wheel, sdist, version, schema)
@@ -137,6 +133,17 @@ for path in Path(sys.argv[2]).rglob("*"):
             )
             run("uv", "--no-config", "pip", "check", "--python", python, cwd=scratch)
             run(python, "-I", "-c", probe, version, str(schema), cwd=scratch)
+    return wheel, sdist
+
+
+def build(tag: str, commit: str, output: Path) -> None:
+    version = release_version(tag, commit)
+    output = output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    if tuple(output.iterdir()):
+        raise ValueError("Packaging needs an empty output directory")
+    run(sys.executable, "-m", "hatchling", "build", "-t", "wheel", "-t", "sdist", "-d", str(output))
+    wheel, sdist = verify(output, version)
     (output / "SHA256SUMS").write_text(
         "".join(
             f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
@@ -157,9 +164,17 @@ def main() -> None:
         required="RELEASE_COMMIT" not in os.environ,
     )
     parser.add_argument("--out", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check-source-only", action="store_true")
+    mode.add_argument("--verify-only", action="store_true")
     args = parser.parse_args()
     try:
-        build(args.tag, args.commit, args.out)
+        if args.check_source_only:
+            release_version(args.tag, args.commit)
+        elif args.verify_only:
+            verify(args.out, release_version(args.tag, args.commit))
+        else:
+            build(args.tag, args.commit, args.out)
     except (ValueError, subprocess.SubprocessError, OSError) as exc:
         parser.exit(1, f"Release package refused: {exc}\n")
 
