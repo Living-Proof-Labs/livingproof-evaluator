@@ -12,7 +12,7 @@ from pathlib import Path
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github/workflows/verify.yml"
 GATE_NEEDS = ["verify", "version", "package-candidate", "manual"]
 # Jobs that deliberately sit outside the gate: they run only after a merge to main.
-OUTSIDE_GATE = ["release", "manual-release", "deploy-manual"]
+OUTSIDE_GATE = ["system-test", "release", "manual-release", "deploy-manual"]
 
 
 def _text():
@@ -87,3 +87,26 @@ def test_gate_passes_only_on_complete_success():
                 assert (_run_gate(results, event).returncode == 0) is expect_ok, (event, job, bad)
     assert _run_gate({}, "pull_request").returncode != 0
     assert _run_gate({j: "success" for j in GATE_NEEDS}, "issue_comment").returncode != 0
+
+
+def test_system_test_is_non_required_and_uses_pinned_shared_workflow():
+    text = _text()
+    match = re.search(r"^  system-test:\n((?:[^\n]*\n)*?)(?=^  \S|\Z)", text, re.MULTILINE)
+    assert match, "verify.yml must define system-test"
+    system = match[1]
+    assert "name: system-test (not required)" in system
+    assert "needs: [package-candidate]" in system
+    assert "candidate-artifact: ${{ needs.package-candidate.outputs.artifact-name }}" in system
+    assert "image-ref:" not in system
+    use = re.search(
+        r"^    uses: Living-Proof-Labs/livingproof/\.github/workflows/system-test\.yml@([0-9a-f]{40}) # v\d+\.\d+\.\d+$",
+        system,
+        re.MULTILINE,
+    )
+    assert use, (
+        "system-test must pin Living-Proof-Labs/livingproof/.github/workflows/system-test.yml to a 40-hex SHA and tag comment"
+    )
+    gate = _gate_block(text)
+    needs = re.search(r"needs: \[([^\]]+)\]", gate).group(1)
+    assert "system-test" not in [n.strip() for n in needs.split(",")]
+    assert "system-test" not in GATE_NEEDS
