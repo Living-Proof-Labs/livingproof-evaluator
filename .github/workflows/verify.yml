@@ -20,7 +20,51 @@ concurrency:
   group: verify-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  package-candidate:
+    needs: version
+    if: ${{ !cancelled() && (needs.version.result == 'success' || needs.version.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    container:
+      image: ghcr.io/living-proof-labs/livingproof:4.0.3-development@sha256:0869d7bd5511dac1f543eaee141f2525b457563d39df6a1421f10be1a0f7ae53
+      options: --user root
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      artifact-id: ${{ steps.asset.outputs.artifact-id }}
+      artifact-name: evaluator-candidate-dist-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+      version: ${{ steps.package.outputs.version }}
+      wheel-name: ${{ steps.package.outputs.wheel-name }}
+      wheel-sha256: ${{ steps.package.outputs.wheel-sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Trust the workspace checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Build wheel, source archive and checksums
+        id: package
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@0b04d5f1df5ba15dd58831a35e4004f4e1dfe796 # v1.2.1
+        with:
+          out-dir: dist
+          smoke-import: livingproof_evaluator_schema
+          version: ${{ needs.version.outputs.pep440-version }}
+      - name: Upload candidate distributions
+        id: asset
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: evaluator-candidate-dist-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
   verify:
+    needs: package-candidate
     runs-on: ubuntu-24.04
     # The released shared Living Proof development image supplies Python, uv, Node and Task. Npm comes from setup-node below.
     # Root owns the files it writes to the runner's workspace, and every step runs in the image.
@@ -52,14 +96,21 @@ jobs:
           node-version: '24.23.0'
       - run: task setup
       - run: task verify
-      # The PyPI receiver's metadata and clean-install check, on archives built from this
-      # checkout. The receiver itself runs only on main.
-      - name: Build both distributions and install each in a fresh environment
+      - name: Download the exact candidate distributions
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.package-candidate.outputs.artifact-id }}
+          path: dist/
+          merge-multiple: true
+      - name: Check and exercise the exact candidate archives
         env:
-          SETUPTOOLS_SCM_PRETEND_VERSION: '0.0.0'
+          WHEEL: ${{ needs.package-candidate.outputs.wheel-name }}
+          WHEEL_SHA256: ${{ needs.package-candidate.outputs.wheel-sha256 }}
+          VERSION: ${{ needs.package-candidate.outputs.version }}
         run: |
-          uv build --out-dir dist
-          bash tools/check_pypi_archives.sh dist 0.0.0
+          (cd dist && printf '%s  %s\n' "$WHEEL_SHA256" "$WHEEL" | sha256sum --strict -c -)
+          (cd dist && sha256sum --strict -c SHA256SUMS)
+          bash tools/check_pypi_archives.sh dist "$VERSION"
       # Summary mode lists cases and does not create a check run.
       # continue-on-error keeps a reporter failure off the job result; the next step is the gate.
       - name: Publish test results
@@ -139,7 +190,7 @@ jobs:
     # Only the skips listed per event in ALLOWED_SKIPS pass; every other job must succeed.
     # Adding a verification job to this workflow requires adding it to `needs` here.
     if: always()
-    needs: [verify, version, manual]
+    needs: [verify, version, package-candidate, manual]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}

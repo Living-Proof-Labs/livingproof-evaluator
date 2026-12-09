@@ -14,9 +14,16 @@ uvx --no-config --index-url https://pypi.org/simple --from twine==7.0.0 \
 cd "$scratch"
 for extension in whl tar.gz; do
   venv=$(mktemp -d -p "$scratch")
-  uv --no-config venv --python 3.12 --no-python-downloads "$venv"
-  uv --no-config --no-cache pip install --python "$venv/bin/python" \
-    --index-url https://pypi.org/simple "$dist"/*."$extension"
-  uv --no-config pip check --python "$venv/bin/python"
+  if [[ "$version" == *.dev* ]]; then
+    # Candidate forecasts may contain a decimal serial wider than uv supports.
+    python3.12 -m venv "$venv"
+    "$venv/bin/python" -m pip install --index-url https://pypi.org/simple "$dist"/*."$extension"
+    "$venv/bin/python" -m pip check
+  else
+    uv --no-config venv --python 3.12 --no-python-downloads "$venv"
+    uv --no-config --no-cache pip install --python "$venv/bin/python" \
+      --index-url https://pypi.org/simple "$dist"/*."$extension"
+    uv --no-config pip check --python "$venv/bin/python"
+  fi
   "$venv/bin/python" -I "$root/tools/installed_archive.py" check "$version"
 done
