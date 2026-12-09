@@ -65,6 +65,10 @@ jobs:
           if-no-files-found: error
   verify:
     needs: package-candidate
+    # The forecast is intentionally skipped on main and merge groups, not this check.
+    if: >-
+      !cancelled() &&
+      needs.package-candidate.result == 'success'
     runs-on: ubuntu-24.04
     # The released shared Living Proof development image supplies Python, uv, Node and Task. Npm comes from setup-node below.
     # Root owns the files it writes to the runner's workspace, and every step runs in the image.
@@ -225,6 +229,7 @@ jobs:
   release:
     needs: [verify]
     if: >-
+      !cancelled() &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
       needs.verify.result == 'success'
@@ -235,6 +240,7 @@ jobs:
     # Release-first (#109): the manual for the release's version and commit.
     needs: [release]
     if: >-
+      !cancelled() &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
       needs.release.result == 'success' &&
@@ -253,6 +259,9 @@ jobs:
   deploy-manual:
     needs: [release, manual-release]
     if: >-
+      !cancelled() &&
+      needs.release.result == 'success' &&
+      needs.manual-release.result == 'success' &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
       needs.release.outputs.published == 'true' &&
