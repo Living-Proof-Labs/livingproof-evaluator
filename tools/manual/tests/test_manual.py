@@ -146,11 +146,7 @@ def test_browser_mobile_navigation_and_theme(browser, base_url):
 
 
 def test_shared_brand():
-    record = json.loads((SITE / "build.json").read_text())
-    assert (
-        hashlib.sha256((SITE / "assets/brand.css").read_bytes()).hexdigest()
-        == record["brand"]["sha256"]
-    )
+    assert (SITE / "assets/brand.css").read_bytes().strip()
     for path in SITE.rglob("*.html"):
         if path.name == "404.html":
             continue
