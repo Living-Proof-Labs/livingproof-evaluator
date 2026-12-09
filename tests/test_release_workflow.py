@@ -176,6 +176,7 @@ def test_verify_permissions_are_unchanged() -> None:
         {"contents": "read", "checks": "write"},
         {"contents": "read"},
         {"contents": "read"},
+        {"contents": "read", "actions": "read"},  # system-test reads the candidate artifact.
         {"contents": "write"},
         # manual-release runs after the release (#109).
         {"contents": "read"},
