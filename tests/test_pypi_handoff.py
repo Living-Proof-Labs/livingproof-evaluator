@@ -13,6 +13,13 @@ import pytest
 
 SHA = "1" * 40
 RUN, ATTEMPT, REPO_ID = "22", "3", "42"
+# Successful steps observed in protected Verify 48416800989, release / package.
+# Keep these literal rather than mirroring the authenticator's expectations.
+HOSTED_BUILDER_PROOF = (
+    "Retain the existing exact tag and clean checkout guard",
+    "Build wheel, source archive and checksums",
+    "Verify the released schemas, wheel identity and source archive",
+)
 
 
 def original():
@@ -45,7 +52,7 @@ def original():
                 "name": p.BUILD_JOB,
                 **common,
                 **identity,
-                "steps": [{"name": p.BUILD_STEP, **common}],
+                "steps": [{"name": name, **common} for name in HOSTED_BUILDER_PROOF],
             },
         ],
     }
@@ -210,6 +217,33 @@ def test_refuses_prior_attempt_build_even_if_publisher_succeeds():
     builder = responses["actions/runs/22/attempts/3/jobs?per_page=100"]["jobs"][3]
     builder["run_attempt"] = 2
     with pytest.raises(ValueError, match="tagged distribution build"):
+        p.authenticate("33", "v1.2.3", SHA, REPO_ID, api, git_response)
+
+
+def test_split_builder_proof_matches_the_checked_in_release_workflow():
+    release = (Path(__file__).resolve().parents[1] / p.PUBLISHER).read_text()
+    block = re.search(r"(?ms)^  package:\n(.*?)(?=^  [\w-]+:|\Z)", release)
+    assert block
+    names = re.findall(r"^      - name: (.+)$", block[1], re.MULTILINE)
+    assert tuple(p.BUILD_PROOF_STEPS) == HOSTED_BUILDER_PROOF
+    assert all(names.count(name) == 1 for name in HOSTED_BUILDER_PROOF)
+
+
+@pytest.mark.parametrize("name", HOSTED_BUILDER_PROOF)
+@pytest.mark.parametrize("change", ["missing", "duplicate", "failed", "skipped", "incomplete"])
+def test_refuses_missing_or_unsuccessful_split_builder_evidence(name, change):
+    responses, api = original()
+    steps = next(job for job in responses[JOBS]["jobs"] if job["name"] == p.BUILD_JOB)["steps"]
+    proof = next(step for step in steps if step["name"] == name)
+    if change == "missing":
+        steps.remove(proof)
+    elif change == "duplicate":
+        steps.append(dict(proof))
+    elif change == "incomplete":
+        proof["status"] = "in_progress"
+    else:
+        proof["conclusion"] = "failure" if change == "failed" else "skipped"
+    with pytest.raises(ValueError, match=re.escape(name)):
         p.authenticate("33", "v1.2.3", SHA, REPO_ID, api, git_response)
 
 

@@ -20,7 +20,12 @@ RELAY = ".github/workflows/dispatch-pypi.yml"
 RECEIVER = ".github/workflows/publish-pypi.yml"
 PUBLISHER = ".github/workflows/release.yml"
 BUILD_JOB = "release / package"
-BUILD_STEP = "Build and verify the exact tagged evaluator distributions"
+# The protected builder now separates exact source, creation, and archive evidence.
+BUILD_PROOF_STEPS = (
+    "Retain the existing exact tag and clean checkout guard",
+    "Build wheel, source archive and checksums",
+    "Verify the released schemas, wheel identity and source archive",
+)
 PUBLISH_JOB = "release / publish"
 # The jobs that built and published the release, named exactly as GitHub reports them. The relay
 # passes the same list to the shared dispatch-pypi action as `required-jobs`. A Verify run that
@@ -121,11 +126,14 @@ def verified_release(run_id, attempt, sha, repo_id, request=api, command=git):
         )
     builder = one(jobs, BUILD_JOB)
     require(
-        done(builder)
-        and in_attempt(builder, run_id, attempt, sha)
-        and done(one(builder["steps"], BUILD_STEP)),
+        done(builder) and in_attempt(builder, run_id, attempt, sha),
         "Exact tagged distribution build did not succeed in the publishing attempt",
     )
+    for name in BUILD_PROOF_STEPS:
+        require(
+            done(one(builder["steps"], name)),
+            f"Exact tagged distribution proof step did not succeed: {name}",
+        )
     step = one(writer["steps"], PUBLISH_STEP)
     require(done(step), "Original GitHub publish step did not verify its public assets")
 
