@@ -171,7 +171,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release-candidate.yml@d8192d8af6d671de422b9ea2ae0105ab43bf877f # v9.21.3
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@d344c3ab5fd51db5529dde3e2f69bbc07a660320 # v1.5.0
   manual:
     # Pull request preview from the candidate. A main push builds manual-release instead (#109).
     needs: [version]

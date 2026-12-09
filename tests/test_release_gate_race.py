@@ -9,7 +9,7 @@ import urllib.request
 
 import pytest
 
-from test_release_workflow import RELEASE, VERIFY, _guidelines_pins, _job
+from test_release_workflow import RELEASE, VERIFY, _release_pins, _job
 
 
 def condition(path, name) -> str:
@@ -159,10 +159,10 @@ def test_pinned_shared_release_checks_out_and_asserts_github_sha() -> None:
     Pin the shared runner's existing guard and non-cancelling concurrency too;
     no new privileged repository steps are needed in the caller.
     """
-    [(sha, _tag)] = _guidelines_pins(RELEASE.read_text())
+    [(sha, _tag)] = _release_pins(RELEASE.read_text())
 
     def raw(path: str) -> str:
-        url = f"https://raw.githubusercontent.com/Living-Proof-Labs/collaboration-guidelines/{sha}/{path}"
+        url = f"https://raw.githubusercontent.com/Living-Proof-Labs/release-action/{sha}/{path}"
         with urllib.request.urlopen(url, timeout=30) as response:
             return response.read().decode()
 

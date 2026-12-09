@@ -10,8 +10,9 @@ from support import ROOT
 
 RELEASE = ROOT / ".github" / "workflows" / "release.yml"
 VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
-GUIDELINES_WORKFLOW = (
-    "Living-Proof-Labs/collaboration-guidelines/.github/workflows/semantic-release.yml"
+REPLAY = ROOT / ".github" / "workflows" / "replay-manual.yml"
+RELEASE_WORKFLOW = (
+    "Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml"
 )
 AGENTS = ROOT / "AGENTS.md"
 ALLOWED_SECRET_NAMES = {"GITHUB_TOKEN", "github.token"}
@@ -84,28 +85,30 @@ def test_release_workflow_triggers_only_after_verify() -> None:
     assert "concurrency:" not in text
 
 
-def _guidelines_pins(text: str) -> list[tuple[str, str]]:
+def _release_pins(text: str) -> list[tuple[str, str]]:
     return re.findall(
-        rf"^    uses: {re.escape(GUIDELINES_WORKFLOW)}@([0-9a-f]{{40}}) # (v\d+\.\d+\.\d+)\s*$",
+        rf"^    uses: {re.escape(RELEASE_WORKFLOW)}@([0-9a-f]{{40}}) # (v\d+\.\d+\.\d+)\s*$",
         text,
         re.MULTILINE,
     )
 
 
-def test_release_workflow_pins_guidelines_commit_with_tag_comment() -> None:
+def test_release_workflow_pins_release_action_commit_with_tag_comment() -> None:
     """The shared workflow is pinned by full commit SHA with its release tag.
 
     Check the SHA and tag used by the release and candidate workflows.
     """
 
     text = _text(RELEASE)
-    pins = _guidelines_pins(text)
+    pins = _release_pins(text)
     assert len(pins) == 1
-    assert text.count(f"{GUIDELINES_WORKFLOW}@") == 1
+    assert text.count(f"{RELEASE_WORKFLOW}@") == 1
     sha, tag = pins[0]
     assert len(sha) == 40
     assert set(sha) != {"0"}
-    assert f"semantic-release-candidate.yml@{sha} # {tag}" in _job(_text(VERIFY), "version")
+    candidate = f"{RELEASE_WORKFLOW.removesuffix('.yml')}-candidate.yml@{sha} # {tag}"
+    assert f"uses: {candidate}" in _job(_text(VERIFY), "version")
+    assert _text(REPLAY).count(f"uses: {candidate}") == 1
 
     agents = re.search(
         r"\[collaboration-guidelines (v\d+\.\d+\.\d+)\]\("
@@ -116,17 +119,17 @@ def test_release_workflow_pins_guidelines_commit_with_tag_comment() -> None:
     assert agents.group(1) == agents.group(2)
 
 
-def test_guidelines_pin_rejects_mutable_or_mismatched_refs() -> None:
-    good = f"    uses: {GUIDELINES_WORKFLOW}@{'a' * 40} # v1.2.3\n"
-    assert _guidelines_pins(good) == [("a" * 40, "v1.2.3")]
+def test_release_workflow_pin_rejects_mutable_or_mismatched_refs() -> None:
+    good = f"    uses: {RELEASE_WORKFLOW}@{'a' * 40} # v1.2.3\n"
+    assert _release_pins(good) == [("a" * 40, "v1.2.3")]
     for bad in (
-        f"    uses: {GUIDELINES_WORKFLOW}@v1.2.3\n",
-        f"    uses: {GUIDELINES_WORKFLOW}@main # v1.2.3\n",
-        f"    uses: {GUIDELINES_WORKFLOW}@{'a' * 39} # v1.2.3\n",
-        f"    uses: {GUIDELINES_WORKFLOW}@{'a' * 40}\n",
-        f"    uses: {GUIDELINES_WORKFLOW}@{'A' * 40} # v1.2.3\n",
+        f"    uses: {RELEASE_WORKFLOW}@v1.2.3\n",
+        f"    uses: {RELEASE_WORKFLOW}@main # v1.2.3\n",
+        f"    uses: {RELEASE_WORKFLOW}@{'a' * 39} # v1.2.3\n",
+        f"    uses: {RELEASE_WORKFLOW}@{'a' * 40}\n",
+        f"    uses: {RELEASE_WORKFLOW}@{'A' * 40} # v1.2.3\n",
     ):
-        assert _guidelines_pins(bad) == []
+        assert _release_pins(bad) == []
 
 
 def test_release_workflow_references_no_other_secrets() -> None:
