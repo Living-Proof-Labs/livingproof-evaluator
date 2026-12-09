@@ -188,6 +188,18 @@ jobs:
       commit: ${{ needs.version.outputs.commit || github.event.pull_request.head.sha }}
       run: ${{ needs.version.outputs.run-id || github.run_id }}
       attempt: ${{ needs.version.outputs.run-attempt || github.run_attempt }}
+  system-test:
+    name: system-test (not required)
+    needs: [package-candidate]
+    if: ${{ !cancelled() && needs.package-candidate.result == 'success' }}
+    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@eb4f41d1b6e7eb2aff9db02deff67074a69342d4 # v4.8.7
+    permissions:
+      contents: read
+      actions: read
+    with:
+      candidate-artifact: ${{ needs.package-candidate.outputs.artifact-name }}
+      summary-label: Evaluator candidate
+      artifact-prefix: evaluator-candidate
   verification-gate:
     name: Repository verification gate
     # Always runs, so a failed or cancelled job still reports this required check.
