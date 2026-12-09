@@ -175,17 +175,16 @@ def build():
             ]
             record["sources"][relative] = hashlib.sha256(path.read_bytes()).hexdigest()
     (source / "contracts.md").write_text("\n".join(contracts))
-    lock = json.loads((ROOT / "docs-brand.lock.json").read_text())
-    from urllib.request import urlopen
-
-    url = f"https://raw.githubusercontent.com/{lock['repository']}/{lock['commit']}/{lock['path']}"
-    with urlopen(url, timeout=30) as response:
-        brand = response.read()
-    if hashlib.sha256(brand).hexdigest() != lock["sha256"]:
-        raise ValueError("Docs brand checksum mismatch")
+    staged = Path(os.environ.get("DOCS_BRAND_CSS") or (OUT / "brand.css"))
+    if not staged.is_file():
+        raise FileNotFoundError(
+            f"Missing staged brand.css at {staged}; stage it via living-proof-labs.github.io action or set DOCS_BRAND_CSS"
+        )
+    brand = staged.read_bytes()
+    if not brand.strip():
+        raise ValueError(f"Staged brand.css at {staged} is empty")
     (source / "assets").mkdir()
     (source / "assets/brand.css").write_bytes(brand)
-    record["brand"] = lock
     (source / "build.json").write_text(json.dumps(record, indent=2) + "\n")
     (source / "version.md").write_text(
         f"# Version and source\n\n{context} "
