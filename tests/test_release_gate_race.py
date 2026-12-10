@@ -9,7 +9,7 @@ import urllib.request
 
 import pytest
 
-from test_release_workflow import RELEASE, VERIFY, _release_pins, _job
+from test_release_workflow import RELEASE, VERIFY, _job, _release_pins
 
 
 def condition(path, name) -> str:
