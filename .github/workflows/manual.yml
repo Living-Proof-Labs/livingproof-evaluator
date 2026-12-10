@@ -69,7 +69,7 @@ jobs:
       - run: task manual:setup
       - run: .venv-docs/bin/python -m playwright install --with-deps chromium
       - name: Stage shared docs theme
-        uses: Living-Proof-Labs/living-proof-labs.github.io@d942a5584df569dfb89e616a67ed9e32c36b64ae # v1.2.0
+        uses: Living-Proof-Labs/living-proof-labs.github.io@5492f87488af987f207fd2ee28917900b2243e42 # v1.2.1
         with:
           destination: artifacts/manual/brand.css
       - run: task manual:build
