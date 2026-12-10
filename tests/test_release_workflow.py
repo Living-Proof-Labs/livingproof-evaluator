@@ -11,9 +11,7 @@ from support import ROOT
 RELEASE = ROOT / ".github" / "workflows" / "release.yml"
 VERIFY = ROOT / ".github" / "workflows" / "verify.yml"
 REPLAY = ROOT / ".github" / "workflows" / "replay-manual.yml"
-RELEASE_WORKFLOW = (
-    "Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml"
-)
+RELEASE_WORKFLOW = "Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml"
 AGENTS = ROOT / "AGENTS.md"
 ALLOWED_SECRET_NAMES = {"GITHUB_TOKEN", "github.token"}
 RELEASE_CONFIG_NAMES = (
