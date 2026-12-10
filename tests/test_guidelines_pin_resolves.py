@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The release workflow SHA must be the published commit of its tag comment.
 
-Rivet's pin tests on this repository check shape and that the tag comment agrees
-with the Renovate preset and AGENTS.md. They do not resolve the SHA, so a typo
-or a leftover SHA from an older tag still passes. Offline cases use a fake
+The caller tests check the SHA and tag comment shape, not that the release tag
+resolves to that commit. Test that independently from the Guidelines pins. Offline cases use a fake
 GitHub; LIVINGPROOF_NETWORK=1 checks the real release (set GITHUB_TOKEN to
 avoid the anonymous rate limit).
 """
@@ -16,9 +15,9 @@ import urllib.request
 
 import pytest
 
-from test_release_workflow import RELEASE, _guidelines_pins
+from test_release_workflow import RELEASE, _release_pins
 
-API = "https://api.github.com/repos/Living-Proof-Labs/collaboration-guidelines"
+API = "https://api.github.com/repos/Living-Proof-Labs/release-action"
 
 
 def _problems(sha: str, tag: str, get) -> list[str]:
@@ -77,7 +76,7 @@ def test_a_draft_release_is_refused():
 
 @pytest.mark.skipif(not os.environ.get("LIVINGPROOF_NETWORK"), reason="set LIVINGPROOF_NETWORK=1")
 def test_workflow_sha_is_the_published_tag_commit():
-    pins = _guidelines_pins(RELEASE.read_text())
+    pins = _release_pins(RELEASE.read_text())
     assert len(pins) == 1
     sha, tag = pins[0]
     token = os.environ.get("GITHUB_TOKEN")
