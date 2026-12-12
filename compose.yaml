@@ -4,7 +4,7 @@
 # Renovate keeps this pin on the latest released image.
 services:
   packaging:
-    image: ghcr.io/living-proof-labs/livingproof:4.8.7-development@sha256:a921536698a13bab3ad4175f18208283d32238984a4b66e668f4a2370ec53aab
+    image: ghcr.io/living-proof-labs/livingproof:6.0.0-development@sha256:fcad5e4b553157a0df972ca95d96c54f29bdb718328c35b7101ede72b0b1aa38
     # CI runs this as the checkout owner (--user "$(id -u):$(id -g)") so the mounted checkout
     # and the staged distributions stay readable.
     working_dir: /workspace/evaluator
