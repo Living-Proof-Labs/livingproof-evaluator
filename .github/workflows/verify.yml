@@ -28,7 +28,7 @@ jobs:
     permissions:
       contents: read
     container:
-      image: ghcr.io/living-proof-labs/livingproof:13.0.2-development@sha256:f719f1d204ebf1998c4c37cc10d3e843e661baed7af6c994e2a17f6848e48e66
+      image: ghcr.io/living-proof-labs/livingproof:16.0.0-development@sha256:ee431f9a13fbc93d355bb63bf59e7a6f08a012e6d40d988114d70fd547640c5d
       options: --user root
     defaults:
       run:
@@ -73,7 +73,7 @@ jobs:
     # The released shared Living Proof development image supplies Python, uv, Node and Task. Npm comes from setup-node below.
     # Root owns the files it writes to the runner's workspace, and every step runs in the image.
     container:
-      image: ghcr.io/living-proof-labs/livingproof:13.0.2-development@sha256:f719f1d204ebf1998c4c37cc10d3e843e661baed7af6c994e2a17f6848e48e66
+      image: ghcr.io/living-proof-labs/livingproof:16.0.0-development@sha256:ee431f9a13fbc93d355bb63bf59e7a6f08a012e6d40d988114d70fd547640c5d
       options: --user root
     timeout-minutes: 10
     permissions:
@@ -192,7 +192,7 @@ jobs:
     name: system-test (not required)
     needs: [package-candidate]
     if: ${{ !cancelled() && needs.package-candidate.result == 'success' }}
-    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@18b6c48022ac75448888cc335c3cdeaf839d9f3e # v13.0.2
+    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@46e46bf1a3cfc577474d026b152fdf09bc3bb2e5 # v16.0.0
     permissions:
       contents: read
       actions: read
