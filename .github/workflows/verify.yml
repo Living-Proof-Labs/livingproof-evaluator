@@ -50,7 +50,7 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Build wheel, source archive and checksums
         id: package
-        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@946a45b414397b924e951437ca429f0a992a8acf # v1.3.2
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@a92829a08e6735a6688ff2af3ee660262f918e7f # v1.3.3
         with:
           out-dir: dist
           smoke-import: livingproof_evaluator_schema
@@ -171,7 +171,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@dee1f78c4ef84079a13b8d10905a09272583dde4 # v1.5.11
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@7c7029b58e2d188a40c74e116d80ed91b7dbe6ba # v1.5.14
   manual:
     # Pull request preview from the candidate. A main push builds manual-release instead (#109).
     needs: [version]

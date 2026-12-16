@@ -41,7 +41,7 @@ jobs:
       github.ref_protected
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@dee1f78c4ef84079a13b8d10905a09272583dde4 # v1.5.11
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@7c7029b58e2d188a40c74e116d80ed91b7dbe6ba # v1.5.14
     with:
       draft-release: true
   package:
@@ -86,7 +86,7 @@ jobs:
         run: python tools/package_release.py --out dist --check-source-only
       - name: Build wheel, source archive and checksums
         id: package
-        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@946a45b414397b924e951437ca429f0a992a8acf # v1.3.2
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@a92829a08e6735a6688ff2af3ee660262f918e7f # v1.3.3
         with:
           out-dir: dist
           smoke-import: livingproof_evaluator_schema
