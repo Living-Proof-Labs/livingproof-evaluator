@@ -86,9 +86,9 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         id: pages-artifact
         with:
-          name: github-pages-${{ github.run_attempt }}
+          name: github-pages-${{ env.RELEASE_TAG }}-${{ env.SOURCE }}-${{ env.PLAN_RUN }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/artifact.tar
-          retention-days: 1
+          retention-days: 90
           if-no-files-found: error
       # Use the same-run Actions artifact client (like deploy-pages), not the REST index.
       # An exact ID and name must both resolve to the sealed Pages tar before deploying.
@@ -120,7 +120,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: github-pages-${{ github.run_attempt }}
+          name: github-pages-${{ env.RELEASE_TAG }}-${{ env.SOURCE }}-${{ env.PLAN_RUN }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/evaluator-pages-name-first
       - name: Allow the name lookup to settle
         if: steps.pages-name-first.outcome == 'failure'
@@ -130,13 +130,13 @@ jobs:
         if: steps.pages-name-first.outcome == 'failure'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: github-pages-${{ github.run_attempt }}
+          name: github-pages-${{ env.RELEASE_TAG }}-${{ env.SOURCE }}-${{ env.PLAN_RUN }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/evaluator-pages-name-retry
       - name: Require matching ID and name readback of the exact tar
         shell: bash
         env:
           EXPECTED_TAR: ${{ steps.pages-package.outputs.tar-sha256 }}
-          EXPECTED_NAME: github-pages-${{ github.run_attempt }}
+          EXPECTED_NAME: github-pages-${{ env.RELEASE_TAG }}-${{ env.SOURCE }}-${{ env.PLAN_RUN }}-${{ github.run_attempt }}
           ID_READBACK: ${{ steps.pages-id-first.outcome == 'success' && steps.pages-id-first.outputs.download-path || steps.pages-id-retry.outputs.download-path }}
           NAME_READBACK: ${{ steps.pages-name-first.outcome == 'success' && steps.pages-name-first.outputs.download-path || steps.pages-name-retry.outputs.download-path }}
         run: |
@@ -153,13 +153,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "${{ runner.temp }}/release-manual"
-          tar -xf "${{ steps.pages-id-first.outcome == 'success' && steps.pages-id-first.outputs.download-path || steps.pages-id-retry.outputs.download-path }}/github-pages-${{ github.run_attempt }}/artifact.tar" -C "${{ runner.temp }}/release-manual"
+          tar -xf "${{ steps.pages-id-first.outcome == 'success' && steps.pages-id-first.outputs.download-path || steps.pages-id-retry.outputs.download-path }}/github-pages-${{ env.RELEASE_TAG }}-${{ env.SOURCE }}-${{ env.PLAN_RUN }}-${{ github.run_attempt }}/artifact.tar" -C "${{ runner.temp }}/release-manual"
           test -f "${{ runner.temp }}/release-manual/index.html"
       - name: Assemble open PR previews
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@66e94a1c7d6c0baef0d7e52b4ec2034412286531 # v2.4.0
+        id: assemble
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@e242d29088af7929955361d6ac57ba33aa2de589 # v2.4.1
         with:
           main-dir: ${{ runner.temp }}/release-manual
-          preview-workflow: manual.yml
+          preview-workflow: verify.yml
           output-dir: ${{ runner.temp }}/combined-site
       - name: Require current main inside deployment lock
         env:
@@ -170,5 +171,6 @@ jobs:
           current=$(gh api repos/Living-Proof-Labs/livingproof-evaluator/git/ref/heads/main --jq .object.sha)
           test "$current" = "$CANDIDATE"
       - name: Deploy verified manual
+        if: steps.assemble.outputs.published == 'true'
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
