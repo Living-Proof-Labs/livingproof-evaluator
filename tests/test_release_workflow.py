@@ -181,7 +181,7 @@ def test_verify_permissions_are_unchanged() -> None:
         {"contents": "write"},
         # manual-release runs after the release (#109).
         {"contents": "read"},
-        {"contents": "read", "pages": "write", "id-token": "write"},
+        {"contents": "read", "actions": "read", "pages": "write", "id-token": "write"},
     ]
 
 

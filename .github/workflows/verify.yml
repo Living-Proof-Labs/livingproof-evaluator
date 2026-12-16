@@ -284,6 +284,7 @@ jobs:
       needs.manual-release.outputs.digest != ''
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     uses: ./.github/workflows/deploy-manual.yml

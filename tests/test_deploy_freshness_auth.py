@@ -379,6 +379,7 @@ def test_repository_workflows_authenticate_every_main_freshness_read() -> None:
     assert isinstance(lines, list)
     assert _permission_block(lines, 4) == {
         "contents": "read",
+        "actions": "read",
         "pages": "write",
         "id-token": "write",
     }
