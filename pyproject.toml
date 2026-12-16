@@ -43,6 +43,7 @@ packages = ["src/livingproof_evaluator_mock", "src/livingproof_evaluator_schema"
 "schema" = "livingproof_evaluator_schema/schema"
 "examples" = "livingproof_evaluator_schema/examples"
 "mock" = "livingproof_evaluator_mock/descriptors"
+"livingproof-evaluator.json" = "livingproof_evaluator_mock/livingproof-evaluator.json"
 
 [tool.uv]
 package = false
