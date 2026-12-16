@@ -1,0 +1,28 @@
+{
+  "format": "livingproof-evaluator-implementation/2",
+  "id": "mock-evaluator",
+  "grading": "none",
+  "package": {
+    "name": "livingproof-evaluator"
+  },
+  "runtime": {
+    "python": "3.12"
+  },
+  "entrypoint": {
+    "module": "livingproof_evaluator_mock"
+  },
+  "arguments": [
+    "--mock",
+    "pass",
+    "--id",
+    "mock-evaluator",
+    "{evidence_manifest}",
+    "--out",
+    "{result}"
+  ],
+  "exit_codes": {
+    "0": "result",
+    "2": "refused"
+  },
+  "result": "livingproof-evaluator-result/2.0.0"
+}

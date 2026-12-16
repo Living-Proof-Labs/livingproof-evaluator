@@ -58,6 +58,12 @@ from livingproof_evaluator_mock import DESCRIPTORS_ROOT
 pass_descriptor = (DESCRIPTORS_ROOT / "mock-evaluator-pass.json").read_text(encoding="utf-8")
 ```
 
+The wheel also ships [`livingproof-evaluator.json`](livingproof-evaluator.json) at
+`livingproof_evaluator_mock/livingproof-evaluator.json` as the primary implementation descriptor
+(`id`: `mock-evaluator`, running the `pass` fixture). Using a distinct identifier lets
+package-level `livingproof-evaluator@<version>` references resolve without colliding when callers
+select `mock-evaluator-pass`, `mock-evaluator-fail`, or `mock-evaluator-advisory` explicitly.
+
 
 ## License
 

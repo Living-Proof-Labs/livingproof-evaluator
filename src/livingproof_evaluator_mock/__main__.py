@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -27,6 +28,7 @@ ICON = (
     '<rect width="16" height="16" fill="none"/></svg>'
 )
 MOCKS = {"pass": "Mock pass", "fail": "Mock fail", "advisory": "Mock advisory"}
+SLUG = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 
 
 class Refused(Exception):
@@ -55,17 +57,18 @@ def _descriptor(name: str, title: str) -> dict:
     return descriptor
 
 
-def result(name: str, manifest: Path, started: datetime) -> dict:
+def result(name: str, manifest: Path, started: datetime, evaluator_id: str | None = None) -> dict:
     title = MOCKS[name]
     try:
         data = manifest.read_bytes()
     except OSError as exc:
         raise Refused(f"unreadable evidence manifest: {exc}") from exc
     stamp = "%Y-%m-%dT%H:%M:%SZ"
+    resolved_id = f"mock-evaluator-{name}" if evaluator_id is None else evaluator_id
     document = {
         "format": RESULT_FORMAT,
         "evaluator": {
-            "id": f"mock-evaluator-{name}",
+            "id": resolved_id,
             "version": VERSION,
             "execution": "deterministic",
             "display_name": title,
@@ -103,6 +106,12 @@ def result(name: str, manifest: Path, started: datetime) -> dict:
     return document
 
 
+def _slug(value: str) -> str:
+    if SLUG.fullmatch(value) is None:
+        raise argparse.ArgumentTypeError(f"invalid evaluator id slug: {value!r}")
+    return value
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m livingproof_evaluator_mock",
@@ -112,12 +121,13 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument("--mock", choices=sorted(MOCKS), required=True)
+    parser.add_argument("--id", type=_slug, default=None, dest="evaluator_id")
     parser.add_argument("evidence_manifest", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     started = datetime.now(UTC)
     try:
-        document = result(args.mock, args.evidence_manifest, started)
+        document = result(args.mock, args.evidence_manifest, started, args.evaluator_id)
     except Refused as exc:
         print(f"{MOCKS[args.mock]} refused: {exc}", file=sys.stderr)
         return 2

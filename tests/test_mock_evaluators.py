@@ -14,6 +14,7 @@ import os
 import re
 import subprocess
 import sys
+import tarfile
 import tomllib
 import zipfile
 from pathlib import Path
@@ -282,6 +283,152 @@ def test_wheel_ships_each_mock_descriptor(tmp_path):
         "mock-evaluator-fail.json",
         "mock-evaluator-pass.json",
     ]
+
+
+def _run_descriptor(document: dict, manifest: Path, out: Path) -> subprocess.CompletedProcess[str]:
+    values = {"evidence_manifest": str(manifest), "result": str(out)}
+    arguments = [
+        re.sub(r"\{(\w+)\}", lambda match: values[match[1]], item)
+        for item in document["arguments"]
+        if isinstance(item, str)
+    ]
+    env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+    return subprocess.run(
+        [sys.executable, "-m", document["entrypoint"]["module"], *arguments],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+
+
+def test_primary_descriptor_is_valid_and_distinct_from_mock_ids():
+    primary = load_json(ROOT / "livingproof-evaluator.json")
+    assert schema_errors(load_json(SCHEMA_ROOT / "implementation.schema.json"), primary) == []
+    assert primary["id"] == "mock-evaluator"
+    assert primary["grading"] == "none"
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    assert primary["package"]["name"] == project["project"]["name"]
+    assert primary["entrypoint"]["module"] == "livingproof_evaluator_mock"
+    assert primary["exit_codes"] == {"0": "result", "2": "refused"}
+    assert primary["result"] == "livingproof-evaluator-result/2.0.0"
+
+    all_ids = [primary["id"], *(descriptor(name)["id"] for name in sorted(TITLES))]
+    assert len(all_ids) == len(set(all_ids)) == 4
+
+
+def test_primary_descriptor_runs_pass_mock_with_matching_evaluator_id(tmp_path):
+    primary = load_json(ROOT / "livingproof-evaluator.json")
+    manifest = _manifest(tmp_path, b'{"trials": []}')
+    out = tmp_path / "out" / "result.json"
+    completed = _run_descriptor(primary, manifest, out)
+    assert completed.returncode == 0, completed.stderr
+    document = json.loads(out.read_text())
+    assert validate_document(document) == []
+    assert document["evaluator"]["id"] == primary["id"] == "mock-evaluator"
+    assert document["scenario"]["verdict"] == "PASS"
+    assert FIXTURE_LABEL in json.dumps(document)
+
+    missing_out = tmp_path / "out" / "missing.json"
+    refused = _run_descriptor(primary, tmp_path / "absent.json", missing_out)
+    assert refused.returncode == 2
+    assert not missing_out.exists()
+
+
+@pytest.mark.parametrize("bad_id", ["", "Not a slug", "Mock-Evaluator", "mock-evaluator\n", "-a"])
+def test_mock_runner_refuses_invalid_evaluator_id(tmp_path, bad_id):
+    manifest = _manifest(tmp_path, b'{"trials": []}')
+    out = tmp_path / "out" / "result.json"
+    env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "livingproof_evaluator_mock",
+            "--mock",
+            "pass",
+            "--id",
+            bad_id,
+            str(manifest),
+            "--out",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    assert completed.returncode == 2
+    assert not out.exists()
+
+
+def test_wheel_and_sdist_ship_primary_descriptor_with_unique_ids(tmp_path):
+    out = tmp_path / "dist"
+    subprocess.run(
+        [sys.executable, "-m", "hatchling", "build", "-t", "wheel", "-t", "sdist", "-d", str(out)],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+    )
+    [wheel] = sorted(out.glob("*.whl"))
+    [sdist] = sorted(out.glob("*.tar.gz"))
+    source_bytes = (ROOT / "livingproof-evaluator.json").read_bytes()
+
+    with zipfile.ZipFile(wheel) as archive:
+        shipped = "livingproof_evaluator_mock/livingproof-evaluator.json"
+        assert archive.read(shipped) == source_bytes
+        primary_matches = [
+            name for name in archive.namelist() if Path(name).name == "livingproof-evaluator.json"
+        ]
+        assert primary_matches == [shipped]
+
+    with tarfile.open(sdist, "r:gz") as archive:
+        members = [
+            member
+            for member in archive.getmembers()
+            if member.name.count("/") == 1 and member.name.endswith("/livingproof-evaluator.json")
+        ]
+        assert len(members) == 1
+        extracted = archive.extractfile(members[0])
+        assert extracted is not None
+        assert extracted.read() == source_bytes
+
+    venv = tmp_path / "venv"
+    subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True, capture_output=True)
+    python = venv / "bin" / "python"
+    subprocess.run(
+        [str(python), "-m", "pip", "install", "--no-deps", "--no-index", str(wheel)],
+        check=True,
+        capture_output=True,
+    )
+    probe = (
+        "import json\n"
+        "from importlib.metadata import distribution\n"
+        "from pathlib import Path\n"
+        "dist = distribution('livingproof-evaluator')\n"
+        "files = [f for f in (dist.files or ()) if f.suffix == '.json' and (\n"
+        "    f.name == 'livingproof-evaluator.json' or 'descriptors' in f.parts\n"
+        ")]\n"
+        "loaded = {}\n"
+        "for rel in files:\n"
+        "    doc = json.loads(Path(str(dist.locate_file(rel))).read_text(encoding='utf-8'))\n"
+        "    loaded[rel.as_posix()] = doc['id']\n"
+        "print(json.dumps(loaded))\n"
+    )
+    shown = subprocess.run(
+        [str(python), "-I", "-c", probe],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    loaded = json.loads(shown)
+    assert loaded == {
+        "livingproof_evaluator_mock/descriptors/mock-evaluator-advisory.json": "mock-evaluator-advisory",
+        "livingproof_evaluator_mock/descriptors/mock-evaluator-fail.json": "mock-evaluator-fail",
+        "livingproof_evaluator_mock/descriptors/mock-evaluator-pass.json": "mock-evaluator-pass",
+        "livingproof_evaluator_mock/livingproof-evaluator.json": "mock-evaluator",
+    }
 
 
 def test_only_a_released_main_push_deploys_the_manual():

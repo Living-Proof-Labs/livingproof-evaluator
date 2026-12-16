@@ -21,7 +21,9 @@ def require_inside(module_file, prefix):
 
 def check(version):
     from importlib.metadata import distribution
+    from importlib.resources import files
 
+    from livingproof_evaluator_mock import DESCRIPTORS_ROOT
     from livingproof_evaluator_mock import __main__ as mock
     from livingproof_evaluator_schema import SCHEMA_ROOT
 
@@ -30,8 +32,10 @@ def check(version):
         raise SystemExit(f"installed {dist.version}, expected {version}")
     assert not dist.requires
     assert SCHEMA_ROOT.is_dir() and any(SCHEMA_ROOT.glob("*.json"))
+    primary = files("livingproof_evaluator_mock") / "livingproof-evaluator.json"
+    assert primary.is_file()
     assert mock.LABEL == "Test fixture only. Mock evaluators check nothing."
-    for module_file in (mock.__file__, str(SCHEMA_ROOT)):
+    for module_file in (mock.__file__, str(SCHEMA_ROOT), str(DESCRIPTORS_ROOT), str(primary)):
         require_inside(module_file, sys.prefix)
     print(f"installed livingproof-evaluator {dist.version} from {SCHEMA_ROOT}", flush=True)
 
