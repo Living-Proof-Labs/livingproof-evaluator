@@ -171,6 +171,14 @@ def test_real_published_release_guard_allows_only_exact_same_run(tmp_path, case)
         assert _git(work, "show-ref", "--tags") == before
 
 
+def _assert_pinned_publisher_action(workflow, action):
+    assert re.search(
+        rf"(?m)^\s*uses: Living-Proof-Labs/living-proof-labs\.github\.io/"
+        rf"\.github/actions/{action}@[0-9a-f]{{40}}(?:\s+#.*)?$",
+        workflow,
+    )
+
+
 def test_pr_preview_and_release_bundle_contracts():
     manual_yml = (ROOT / ".github/workflows/manual.yml").read_text()
     assert "pr-preview.tar" in manual_yml
@@ -183,15 +191,13 @@ def test_pr_preview_and_release_bundle_contracts():
     )
     assert deploy_yml.count(expected_name) == 5
     assert "retention-days: 90" in deploy_yml
-    assert "publish-pr-previews@e242d29088af7929955361d6ac57ba33aa2de589 # v2.4.1" in deploy_yml
+    _assert_pinned_publisher_action(deploy_yml, "publish-pr-previews")
     assert "preview-workflow: verify.yml" in deploy_yml
     assert "steps.assemble.outputs.published == 'true'" in deploy_yml
 
     previews_yml = (ROOT / ".github/workflows/manual-previews.yml").read_text()
-    assert (
-        "resolve-latest-release@e242d29088af7929955361d6ac57ba33aa2de589 # v2.4.1" in previews_yml
-    )
-    assert "publish-pr-previews@e242d29088af7929955361d6ac57ba33aa2de589 # v2.4.1" in previews_yml
+    _assert_pinned_publisher_action(previews_yml, "resolve-latest-release")
+    _assert_pinned_publisher_action(previews_yml, "publish-pr-previews")
     assert "preview-workflow: verify.yml" in previews_yml
     assert "release-workflow: verify.yml" in previews_yml
     assert "allow-missing-release-bundle: 'true'" in previews_yml
