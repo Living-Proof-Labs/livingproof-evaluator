@@ -64,7 +64,6 @@ The wheel also ships [`livingproof-evaluator.json`](livingproof-evaluator.json) 
 package-level `livingproof-evaluator@<version>` references resolve without colliding when callers
 select `mock-evaluator-pass`, `mock-evaluator-fail`, or `mock-evaluator-advisory` explicitly.
 
-
 ## License
 
 [Apache-2.0](LICENSE).

@@ -6,6 +6,7 @@ environment and name the expected release, so neither a copy bundled in the shar
 the checkout's source tree can satisfy the check.
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -32,8 +33,10 @@ def check(version):
         raise SystemExit(f"installed {dist.version}, expected {version}")
     assert not dist.requires
     assert SCHEMA_ROOT.is_dir() and any(SCHEMA_ROOT.glob("*.json"))
+    assert DESCRIPTORS_ROOT.is_dir() and any(DESCRIPTORS_ROOT.glob("*.json"))
     primary = files("livingproof_evaluator_mock") / "livingproof-evaluator.json"
     assert primary.is_file()
+    assert json.loads(primary.read_text(encoding="utf-8"))["id"] == "mock-evaluator"
     assert mock.LABEL == "Test fixture only. Mock evaluators check nothing."
     for module_file in (mock.__file__, str(SCHEMA_ROOT), str(DESCRIPTORS_ROOT), str(primary)):
         require_inside(module_file, sys.prefix)

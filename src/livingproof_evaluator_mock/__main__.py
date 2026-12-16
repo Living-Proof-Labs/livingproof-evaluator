@@ -58,6 +58,10 @@ def _descriptor(name: str, title: str) -> dict:
 
 
 def result(name: str, manifest: Path, started: datetime, evaluator_id: str | None = None) -> dict:
+    if evaluator_id is not None and SLUG.fullmatch(evaluator_id) is None:
+        raise ValueError(
+            f"invalid evaluator id {evaluator_id!r}: expected lowercase slug like 'mock-evaluator'"
+        )
     title = MOCKS[name]
     try:
         data = manifest.read_bytes()
@@ -108,7 +112,10 @@ def result(name: str, manifest: Path, started: datetime, evaluator_id: str | Non
 
 def _slug(value: str) -> str:
     if SLUG.fullmatch(value) is None:
-        raise argparse.ArgumentTypeError(f"invalid evaluator id slug: {value!r}")
+        raise argparse.ArgumentTypeError(
+            f"invalid evaluator id {value!r}: expected lowercase slug matching "
+            "[a-z][a-z0-9]*(?:-[a-z0-9]+)*, e.g. 'mock-evaluator'"
+        )
     return value
 
 
@@ -121,7 +128,13 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument("--mock", choices=sorted(MOCKS), required=True)
-    parser.add_argument("--id", type=_slug, default=None, dest="evaluator_id")
+    parser.add_argument(
+        "--id",
+        type=_slug,
+        default=None,
+        dest="evaluator_id",
+        help="Override evaluator.id (lowercase slug; defaults to mock-evaluator-<mock>).",
+    )
     parser.add_argument("evidence_manifest", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
