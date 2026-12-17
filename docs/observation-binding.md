@@ -21,7 +21,10 @@ A step that names an unbound observable is `not evaluated`. A term has one chann
 
 ## What this does not do
 
-It does not define terms (see the vocabulary), or describe anything but MCAP recordings. Pinning a binding by an immutable reference is the follow-up [livingproof-verification#100](https://github.com/Living-Proof-Labs/livingproof-verification/issues/100); the digest of the binding itself is not part of this format yet.
+It does not define terms (see the vocabulary) or describe anything but MCAP recordings.
+The format records the digest of the MCAP recording, not a digest of the binding
+itself. Consumers that need a reproducible binding must select it by an immutable
+reference outside this format.
 
 ## Placeholders
 
