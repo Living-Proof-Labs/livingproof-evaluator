@@ -55,7 +55,7 @@ jobs:
       group: evaluator-pypi-dispatch-${{ needs.identify.outputs.tag }}
       cancel-in-progress: false
     steps:
-      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@51a2e3fc429949b665b2ba92b8b35376ac63d2e6 # v1.3.6
+      - uses: Living-Proof-Labs/pypi-action/.github/actions/dispatch-pypi@d501159d9790e1538d05182f1daff91587eabf9e # v1.3.11
         with:
           tag: ${{ needs.identify.outputs.tag }}
           source-sha: ${{ github.event.workflow_run.head_sha }}
