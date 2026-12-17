@@ -155,10 +155,10 @@ def test_placeholders_are_plainly_marked_and_schema_valid() -> None:
     assert "example.invalid" in text and "placeholder" in text
 
 
-def test_pinning_is_left_to_verification_100() -> None:
+def test_binding_documentation_distinguishes_recording_and_binding_identity() -> None:
     text = (ROOT / "docs" / "observation-binding.md").read_text()
-    assert "livingproof-verification#100" in text
-    assert "https://github.com/Living-Proof-Labs/livingproof-verification/issues/100" in text
+    assert "digest of the MCAP recording, not a digest of the binding" in text
+    assert "reference outside this format" in text
 
 
 def test_the_merged_bound_list_matches_the_scenario_request_shape() -> None:
