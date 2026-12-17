@@ -392,7 +392,8 @@ def test_repository_workflows_authenticate_every_main_freshness_read() -> None:
     assert "urlopen" not in script
     assert 'test "$current" = "$CANDIDATE"' in script
     deploy = "\n".join(steps[-1])
-    assert "actions/deploy-pages@" in deploy
+    assert "Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@" in deploy
+    assert "uses: actions/deploy-pages@" not in deploy
     assert "continue-on-error" not in deploy
     assert "continue-on-error" not in "\n".join(steps[-2])
 
