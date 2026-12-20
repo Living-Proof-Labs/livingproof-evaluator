@@ -41,7 +41,7 @@ jobs:
       github.ref_protected
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@d87ab14f07111fe6065bb0d93a06f81836423c49 # v1.5.21
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@9448184587b3e09e08d151315b994b79f2d7e7fc # v1.5.22
     with:
       draft-release: true
   package:
@@ -58,7 +58,7 @@ jobs:
     # The released shared Living Proof development image supplies Python, uv and Task. Root owns
     # the files it writes to the runner's workspace, and every step runs in the image.
     container:
-      image: ghcr.io/living-proof-labs/livingproof:17.8.3-development@sha256:e8768f2d6aef428a54338cfbf6ec01297c2502f7a1a904d87bbf2681f42ddc95
+      image: ghcr.io/living-proof-labs/livingproof:17.8.6-development@sha256:4dc49bf8930e105ab7c5f32a4bf4e4b596d05e92194d038beaf1bd00aa398efa
       options: --user root
     timeout-minutes: 10
     permissions:
@@ -86,7 +86,7 @@ jobs:
         run: python tools/package_release.py --out dist --check-source-only
       - name: Build wheel, source archive and checksums
         id: package
-        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@35ae90aa92c66f8644096622fe45b4cd9c43830c # v1.3.15
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@a7fd1651c6877fa8d08210cbd6ac92c393e33088 # v1.3.16
         with:
           out-dir: dist
           smoke-import: livingproof_evaluator_schema
@@ -137,7 +137,7 @@ jobs:
         working-directory: dist
         run: sha256sum --strict -c SHA256SUMS
       - name: Attach assets, publish draft release, and verify public downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@6def593948277efc0bbfc57610013f412975f446 # v10.0.44
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@dd34702faeadea9e9d3c0a7a9ccd11402ef094f4 # v10.0.46
         with:
           asset-policy: strict
           tag: ${{ needs.release.outputs.git-tag }}
