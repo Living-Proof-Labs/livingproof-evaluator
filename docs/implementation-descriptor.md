@@ -110,3 +110,25 @@ Exit `0` writes results. The example maps exit `1` to `refused`. At scenario pac
 At most one evaluator in a run may grade the robot. A descriptor is one evaluator, so the descriptor cannot state that rule. A consumer that loads a list of descriptors MUST refuse a list with two `grading` values of `robot`.
 
 The schema validates one descriptor and does not see the run's list, so the rule is left to consumers. [`examples/implementation/consumer/two-robot-graders.json`](../examples/implementation/consumer/two-robot-graders.json) is two scenario descriptors that each validate. A consumer test refuses that list before it installs either one.
+
+## Live mode
+
+An implementation descriptor may declare an optional `live` object to support asynchronous streaming evaluation during a closed-loop trial (see `schema/live-protocol.schema.json`):
+
+```json
+"live": {
+  "protocol": "livingproof-evaluator-live/1",
+  "arguments": ["--live", "--out", "{result}"],
+  "can_end_trial": true
+}
+```
+
+Without `live`, an evaluator is recorded-only and runs after the trial on `{evidence_manifest}` as before.
+
+- `protocol`: fixed at `livingproof-evaluator-live/1`.
+- `arguments`: ordered arguments for the live process run. Must name exactly one of `{result}` and `{result_dir}` and does not require `{evidence_manifest}`.
+- `can_end_trial`: optional boolean (default `false`). When `true`, a settled `FAIL` verdict from this evaluator may end the closed-loop trial early with stop reason `verdict-settled`. Only evaluators with `grading: "robot"` may set `can_end_trial: true`; setting it with `grading: "none"` is a schema error.
+
+The wire protocol exchanges JSON Lines (NDJSON) over stdin/stdout (`begin`, `step`, `end` from verifier to evaluator; `status` and `settled` from evaluator to verifier). Once an evaluator emits `settled`, it never un-settles and continues receiving steps until `end`, then writes the same `livingproof-evaluator-result/2.x.y` document and exits with a declared exit code.
+
+The reference Python API in `livingproof_evaluator_schema.live` provides `LiveEvaluator`, `TrialContext`, `StepSample`, `Open`, `Settled`, `TrialEnd`, `run_live`, and `run_replay` so one evaluator implementation can run both live and in offline replay.
