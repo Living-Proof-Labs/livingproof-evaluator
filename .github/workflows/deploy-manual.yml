@@ -157,7 +157,7 @@ jobs:
           test -f "${{ runner.temp }}/release-manual/index.html"
       - name: Assemble open PR previews
         id: assemble
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@4c5279cd00bd7f953b853715c785e4b9fa5ba313 # v2.9.2
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/publish-pr-previews@72526b19bdb24ebd5d87cdf28276806cd0475caa # v2.9.3
         with:
           main-dir: ${{ runner.temp }}/release-manual
           preview-workflow: verify.yml
@@ -174,6 +174,6 @@ jobs:
       - name: Deploy verified manual
         if: steps.assemble.outputs.published == 'true'
         id: deployment
-        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@4c5279cd00bd7f953b853715c785e4b9fa5ba313 # v2.9.2
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@72526b19bdb24ebd5d87cdf28276806cd0475caa # v2.9.3
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
