@@ -58,7 +58,7 @@ jobs:
     # The released shared Living Proof development image supplies Python, uv and Task. Root owns
     # the files it writes to the runner's workspace, and every step runs in the image.
     container:
-      image: ghcr.io/living-proof-labs/livingproof:17.9.8-development@sha256:3c6eb2e34d24ac5589f6f9c090cdf06131ab44babe1b0bfc3983309e12284068
+      image: ghcr.io/living-proof-labs/livingproof:17.9.12-development@sha256:fbd0683a4a919c5d8df088e70fe5731ce8677ec3e1ef140e1277ff3f8cdc4e9e
       options: --user root
     timeout-minutes: 10
     permissions:
@@ -86,7 +86,7 @@ jobs:
         run: python tools/package_release.py --out dist --check-source-only
       - name: Build wheel, source archive and checksums
         id: package
-        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@c5ef1abf182be71cd2ce9eb2306aec0e4b265b12 # v1.4.2
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@e0d704d024f725ce8be9f5a9b5408290aa90be89 # v1.4.4
         with:
           out-dir: dist
           smoke-import: livingproof_evaluator_schema
@@ -137,7 +137,7 @@ jobs:
         working-directory: dist
         run: sha256sum --strict -c SHA256SUMS
       - name: Attach assets, publish draft release, and verify public downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@52add9b9c246d428f044557cbd1bcb989885604d # v10.0.50
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@97ae475ea624a7fd5f19ffe3f9ef5abdcac39269 # v10.0.54
         with:
           asset-policy: strict
           tag: ${{ needs.release.outputs.git-tag }}
