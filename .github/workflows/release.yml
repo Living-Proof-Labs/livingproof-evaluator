@@ -86,7 +86,7 @@ jobs:
         run: python tools/package_release.py --out dist --check-source-only
       - name: Build wheel, source archive and checksums
         id: package
-        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@512ec546fb39cbc531c3c434bfb83e7ea10f8b01 # v1.4.5
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@492b3aa4c86ccf4ce05f16a858315fe24fd12ec3 # v1.4.6
         with:
           out-dir: dist
           smoke-import: livingproof_evaluator_schema
