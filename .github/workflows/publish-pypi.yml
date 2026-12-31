@@ -91,7 +91,7 @@ jobs:
           path: pypi-dist/
           merge-multiple: true
       - name: Recheck the original bytes after artifact transfer
-        uses: Living-Proof-Labs/pypi-action/.github/actions/verify-pypi@d1061e88d40f49e0b0aef8b02c726ea6b08dc767 # v1.4.10
+        uses: Living-Proof-Labs/pypi-action/.github/actions/verify-pypi@3eb4692fd4a036a26d94fa10776da1e7db6a1fd3 # v1.4.11
         with:
           checksums: ${{ needs.prepare.outputs.checksums }}
       - name: Publish the tested original bytes using Trusted Publishing
