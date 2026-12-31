@@ -86,7 +86,7 @@ jobs:
         run: python tools/package_release.py --out dist --check-source-only
       - name: Build wheel, source archive and checksums
         id: package
-        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@3eb4692fd4a036a26d94fa10776da1e7db6a1fd3 # v1.4.11
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@8d0ecb1ce7d4f0239622cf24e6de04314d25dafe # v1.4.12
         with:
           out-dir: dist
           smoke-import: livingproof_evaluator_schema
@@ -137,7 +137,7 @@ jobs:
         working-directory: dist
         run: sha256sum --strict -c SHA256SUMS
       - name: Attach assets, publish draft release, and verify public downloads
-        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@8a5fbd231930689b53dbcd43b7e65818b8c394cb # v10.0.65
+        uses: Living-Proof-Labs/collaboration-guidelines/.github/actions/publish-draft-release@ed7c5aad2be900a94db9f2b8211c887b5ef316f2 # v10.0.66
         with:
           asset-policy: strict
           tag: ${{ needs.release.outputs.git-tag }}
