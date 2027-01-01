@@ -28,7 +28,7 @@ jobs:
     permissions:
       contents: read
     container:
-      image: ghcr.io/living-proof-labs/livingproof:17.9.33-development@sha256:b2581e561be3c51bacd0b2dff68f76c4af85f0df728033af0923113b4b24314c
+      image: ghcr.io/living-proof-labs/livingproof:17.9.38-development@sha256:8a46b73a72e0713d76a9929511b60c078b10c151a8fea894537104bfaebdf6bc
       options: --user root
     defaults:
       run:
@@ -50,7 +50,7 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Build wheel, source archive and checksums
         id: package
-        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@8d0ecb1ce7d4f0239622cf24e6de04314d25dafe # v1.4.12
+        uses: Living-Proof-Labs/pypi-action/.github/actions/package-python@d3254ba995c77f2e0a1729170e87933ac422144e # v1.4.14
         with:
           out-dir: dist
           smoke-import: livingproof_evaluator_schema
@@ -73,7 +73,7 @@ jobs:
     # The released shared Living Proof development image supplies Python, uv, Node and Task. Npm comes from setup-node below.
     # Root owns the files it writes to the runner's workspace, and every step runs in the image.
     container:
-      image: ghcr.io/living-proof-labs/livingproof:17.9.33-development@sha256:b2581e561be3c51bacd0b2dff68f76c4af85f0df728033af0923113b4b24314c
+      image: ghcr.io/living-proof-labs/livingproof:17.9.38-development@sha256:8a46b73a72e0713d76a9929511b60c078b10c151a8fea894537104bfaebdf6bc
       options: --user root
     timeout-minutes: 10
     permissions:
@@ -171,7 +171,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@244c1c8ada5ec28db4ace5be1e7e67e5678f1b8d # v1.5.33
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@3133d9c15a53ccbd7d1654a171883ff15d9fea18 # v1.5.36
   manual:
     # Pull request preview from the candidate. A main push builds manual-release instead (#109).
     needs: [version]
@@ -192,7 +192,7 @@ jobs:
     name: system-test (not required)
     needs: [package-candidate]
     if: ${{ !cancelled() && needs.package-candidate.result == 'success' }}
-    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@3d2d028d9c0c33eba488dcec636a975c88d7c4e2 # v17.9.34
+    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@e9e3b4a754bb7113b3021d1ae5504adade3ff37c # v17.9.38
     permissions:
       contents: read
       actions: read
