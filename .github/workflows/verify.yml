@@ -28,7 +28,7 @@ jobs:
     permissions:
       contents: read
     container:
-      image: ghcr.io/living-proof-labs/livingproof:17.9.39-development@sha256:ad762ae014e6435e749a1f79e573a72c70074bbda2d88c076b7416b79c249c46
+      image: ghcr.io/living-proof-labs/livingproof:17.9.41-development@sha256:2ab53ae0d274ae0cffe443745c2a39a7fcd6fc72b738ed05154fc2d032ba95f1
       options: --user root
     defaults:
       run:
@@ -73,7 +73,7 @@ jobs:
     # The released shared Living Proof development image supplies Python, uv, Node and Task. Npm comes from setup-node below.
     # Root owns the files it writes to the runner's workspace, and every step runs in the image.
     container:
-      image: ghcr.io/living-proof-labs/livingproof:17.9.39-development@sha256:ad762ae014e6435e749a1f79e573a72c70074bbda2d88c076b7416b79c249c46
+      image: ghcr.io/living-proof-labs/livingproof:17.9.41-development@sha256:2ab53ae0d274ae0cffe443745c2a39a7fcd6fc72b738ed05154fc2d032ba95f1
       options: --user root
     timeout-minutes: 10
     permissions:
@@ -171,7 +171,7 @@ jobs:
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     permissions:
       contents: read
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@0d472e2ce9e2a7b56fa1d0c19a8e0526a12663a2 # v1.5.37
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release-candidate.yml@152d2cbde41acbd49cb4469a2830e9db57a64bf7 # v1.5.38
   manual:
     # Pull request preview from the candidate. A main push builds manual-release instead (#109).
     needs: [version]
@@ -192,7 +192,7 @@ jobs:
     name: system-test (not required)
     needs: [package-candidate]
     if: ${{ !cancelled() && needs.package-candidate.result == 'success' }}
-    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@9d497fffe6d0947873bfd20b4cfe8200e7b862d4 # v17.9.39
+    uses: Living-Proof-Labs/livingproof/.github/workflows/system-test.yml@faa08c6a5d48c046cb4208640484391a954dddfb # v17.9.41
     permissions:
       contents: read
       actions: read
